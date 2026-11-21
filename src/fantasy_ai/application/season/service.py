@@ -56,6 +56,7 @@ from fantasy_ai.domain.season.research import PlayerResearch, ResearchBasis, inv
 if TYPE_CHECKING:
     from fantasy_ai.application.season.data_sync import DataSyncService
     from fantasy_ai.application.season.injuries import InjuryService
+    from fantasy_ai.application.season.morning_brief import MorningBriefs
 
 ZONE = ZoneInfo("America/New_York")
 ACTIVE_SEASON = 2027
@@ -144,10 +145,13 @@ def point_total(rows: tuple[SeasonStanding, ...]) -> float | None:
     return sum(row.points for row in rows if row.points is not None)
 
 
+def morning_cutoff(now: datetime) -> datetime:
+    return now.astimezone(ZONE).replace(hour=9, minute=0, second=0, microsecond=0)
+
+
 def daily_due(now: datetime, latest: datetime | None, last_attempt: datetime | None) -> bool:
-    local = now.astimezone(ZONE)
-    target = local.replace(hour=9, minute=0, second=0, microsecond=0)
-    if local < target or (latest and latest.astimezone(ZONE) >= target):
+    target = morning_cutoff(now)
+    if now < target or (latest and latest >= target):
         return False
     return last_attempt is None or now - last_attempt >= timedelta(minutes=15)
 
@@ -177,6 +181,7 @@ class SeasonService:
         self.news = news
         self.injuries: InjuryService | None = None
         self.sync: DataSyncService | None = None
+        self.morning_briefs: MorningBriefs | None = None
 
     async def view(self, selection: LeagueSelection) -> SeasonView:
         # Intentionally no credential reads: all GETs remain usable after restart.

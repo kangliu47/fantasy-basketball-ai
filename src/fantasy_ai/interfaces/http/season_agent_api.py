@@ -1,10 +1,11 @@
-"""Two curated saved-read reports, behind the existing local request protections."""
+"""Curated saved-read reports behind the existing local request protections."""
 
 from fastapi import APIRouter, Query, Request
 from pydantic import ValidationError
 
 from fantasy_ai.application.season.agent_models import AgentResult, failure
 from fantasy_ai.application.season.agent_reports import SeasonAgentReports
+from fantasy_ai.application.season.morning_brief_models import MorningBriefResult
 from fantasy_ai.application.season.service import SeasonService
 from fantasy_ai.interfaces.season_agent_schemas import OutlookRequest, RankRequest
 
@@ -18,6 +19,14 @@ def create_season_agent_router(service: SeasonService) -> APIRouter:
             all(key == "request" for key in request.query_params)
             and len(request.query_params.multi_items()) <= 1
         )
+
+    @router.get("/morning-brief", response_model=MorningBriefResult)
+    async def morning_brief(raw: Request) -> MorningBriefResult:
+        if raw.query_params:
+            return MorningBriefResult("unavailable", "The morning brief takes no arguments.")
+        if service.morning_briefs is None:
+            return MorningBriefResult("unavailable", "The morning brief service is unavailable.")
+        return await service.morning_briefs.read()
 
     @router.get("/outlook", response_model=AgentResult)
     async def outlook(

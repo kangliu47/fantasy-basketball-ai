@@ -1,5 +1,14 @@
 # Project learning journal
 
+## A morning brief needs two dated ownership checks — November 21, 2026
+
+User decision: try the daily brief in Codex. Assistant finding: current
+availability, league availability changes, and ESPN-wide roster-share movement
+answer different questions. The report needs explicit prior and current
+ownership to call a player newly available. Preserve the saved morning report
+and check current availability independently before doing a roster comparison.
+[Evidence and delivery rules](../in-season-mcp.md#morning-brief).
+
 ## Freshness needs dependency order and a quiet summary — November 8, 2026, latest
 
 User decision: consolidate current-season refresh into one global action, then

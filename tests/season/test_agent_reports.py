@@ -16,6 +16,7 @@ from fastmcp.exceptions import ToolError
 from fantasy_ai.application.models import LeagueSelection, Operation
 from fantasy_ai.application.season.agent_models import OutlookData, RankingData, Scenario
 from fantasy_ai.application.season.agent_reports import SeasonAgentReports
+from fantasy_ai.application.season.morning_brief import MorningBriefs
 from fantasy_ai.application.season.service import SeasonService
 from fantasy_ai.domain.season.models import SeasonPreferences, SeasonWatch
 from fantasy_ai.domain.season.research import PlayerGame, PlayerGameHistory
@@ -300,6 +301,7 @@ def test_registered_mcp_discovery_roundtrip_and_closed_inputs(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     service = prepared(tmp_path, monkeypatch)
+    service.morning_briefs = MorningBriefs(service)
     app = create_api(service.workspace, season_service=service)
     real_client = httpx.AsyncClient
     calls: list[str] = []
@@ -315,8 +317,19 @@ def test_registered_mcp_discovery_roundtrip_and_closed_inputs(
         server = season_server.create_season_mcp()
         async with Client(server) as client:
             tools = await client.list_tools()
-            assert {t.name for t in tools} == {"get_in_season_outlook", "rank_in_season_players"}
+            assert {t.name for t in tools} == {
+                "get_morning_brief",
+                "get_in_season_outlook",
+                "rank_in_season_players",
+            }
             assert all(t.annotations and t.annotations.readOnlyHint for t in tools)
+            brief = await client.call_tool("get_morning_brief")
+            assert brief.structured_content
+            assert brief.structured_content["status"] == "preview"
+            assert brief.structured_content["brief"]["availability_status"] == "unavailable"
+            assert brief.structured_content["availability_current"] is False
+            with pytest.raises(ToolError):
+                await client.call_tool("get_morning_brief", {"league_id": 42})
             outlook = await client.call_tool("get_in_season_outlook")
             assert outlook.structured_content
             ref = outlook.structured_content["analysis_ref"]
@@ -536,7 +549,7 @@ def test_response_budget_pages_without_skipping_rows(
     asyncio.run(run())
 
 
-def test_fresh_stdio_process_discovers_only_two_in_season_tools() -> None:
+def test_fresh_stdio_process_discovers_in_season_tools() -> None:
     async def run() -> None:
         async with Client(
             {
@@ -549,6 +562,7 @@ def test_fresh_stdio_process_discovers_only_two_in_season_tools() -> None:
             }
         ) as client:
             assert {t.name for t in await client.list_tools()} == {
+                "get_morning_brief",
                 "get_in_season_outlook",
                 "rank_in_season_players",
             }

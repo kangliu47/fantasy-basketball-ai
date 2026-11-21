@@ -144,6 +144,15 @@
 
 ## Amendment history — newest first
 
+## 93. Codex-first morning brief — approved 2026-11-21
+
+The user approved building the daily recap for their configured team. Lead with
+credited standings changes and completed NBA game context, then newly available
+players and up to three pickup signals. Use dated league ownership transitions
+and the existing recent team-fit analysis. Save the brief locally and expose it
+through read-only Codex MCP. Consider email after the Codex experience proves
+useful. [Morning brief contract](in-season-mcp.md#morning-brief).
+
 ## 92. Current-season waiver candidates — approved 2026-11-14
 
 Trending and Team fit show players with at least one saved verified game for

@@ -7,6 +7,7 @@ from fastmcp import FastMCP
 from pydantic import Field, TypeAdapter
 
 from fantasy_ai.application.season.agent_models import AgentResult, failure
+from fantasy_ai.application.season.morning_brief_models import MorningBriefResult
 from fantasy_ai.interfaces.season_agent_schemas import (
     ContextRequest,
     OutlookRequest,
@@ -15,7 +16,15 @@ from fantasy_ai.interfaces.season_agent_schemas import (
 )
 
 RESULT = TypeAdapter(AgentResult)
-INSTRUCTIONS = """Start live-season questions with get_in_season_outlook. All reads use
+BRIEF_RESULT = TypeAdapter(MorningBriefResult)
+APP_UNAVAILABLE = (
+    "The local season report is unavailable. Open the Mac launcher, "
+    "check the running app version and retry this saved read."
+)
+INSTRUCTIONS = """For a morning recap, start with get_morning_brief. Separate dated
+standings changes from NBA game lines and league availability from public roster-share
+movement. When availability_current is false, present any saved leads as dated research.
+Use get_in_season_outlook for further current-season ranking questions. All reads use
 saved evidence from the running local app; they never refresh ESPN. Pass the returned
 context and the user's explicit scenario to rank_in_season_players. Retain source dates,
 inclusive calendar sample bounds, games, units, missingness and pool coverage. Both
@@ -31,34 +40,38 @@ watch writes, credentials, browser controls, ESPN transactions or continuous mon
 are available from this server. Historical and live-auction tools remain separate."""
 
 
+async def read_local(
+    route: Literal["outlook", "rankings", "morning-brief"], request: str | None = None
+) -> bytes:
+    async with httpx.AsyncClient(
+        base_url="http://127.0.0.1:8765", timeout=25, follow_redirects=False, trust_env=False
+    ) as client:
+        health = await client.get("/api/health")
+        if health.status_code != 200 or health.json().get("app") != "fantasy-basketball-ai":
+            raise ValueError("wrong app")
+        async with client.stream(
+            "GET",
+            f"/api/season/agent/{route}",
+            params={"request": request} if request is not None else None,
+        ) as response:
+            if response.status_code != 200:
+                raise ValueError("unavailable report")
+            content = bytearray()
+            async for chunk in response.aiter_bytes():
+                content.extend(chunk)
+                if len(content) > 40000:
+                    raise ValueError("unbounded report")
+            return bytes(content)
+
+
 async def read_report(request: OutlookRequest | RankRequest) -> AgentResult:
-    route = "outlook" if isinstance(request, OutlookRequest) else "rankings"
+    route: Literal["outlook", "rankings"] = (
+        "outlook" if isinstance(request, OutlookRequest) else "rankings"
+    )
     try:
-        async with httpx.AsyncClient(
-            base_url="http://127.0.0.1:8765", timeout=25, follow_redirects=False, trust_env=False
-        ) as client:
-            health = await client.get("/api/health")
-            if health.status_code != 200 or health.json().get("app") != "fantasy-basketball-ai":
-                raise ValueError("wrong app")
-            async with client.stream(
-                "GET",
-                f"/api/season/agent/{route}",
-                params={"request": request.model_dump_json()},
-            ) as response:
-                if response.status_code != 200:
-                    raise ValueError("unavailable report")
-                content = bytearray()
-                async for chunk in response.aiter_bytes():
-                    content.extend(chunk)
-                    if len(content) > 40000:
-                        raise ValueError("unbounded report")
-                return RESULT.validate_json(bytes(content))
+        return RESULT.validate_json(await read_local(route, request.model_dump_json()))
     except (httpx.HTTPError, ValueError, TypeError, AttributeError):
-        return failure(
-            "APP_UNAVAILABLE",
-            "The local season report is unavailable. Open the Mac launcher, "
-            "check the running app version and retry this saved read.",
-        )
+        return failure("APP_UNAVAILABLE", APP_UNAVAILABLE)
 
 
 def create_season_mcp() -> FastMCP:
@@ -66,6 +79,21 @@ def create_season_mcp() -> FastMCP:
         "Fantasy Basketball In Season", instructions=INSTRUCTIONS, strict_input_validation=True
     )
     annotations = {"readOnlyHint": True, "destructiveHint": False, "openWorldHint": False}
+
+    @mcp.tool(
+        annotations=annotations,
+        description=(
+            "Read today's morning brief for the configured team. Shows credited standings "
+            "changes, last game's completed NBA player lines, observed waiver changes "
+            "and up to three pickup signals. Includes coverage and source dates. "
+            "Takes no arguments and never starts a sync."
+        ),
+    )
+    async def get_morning_brief() -> MorningBriefResult:
+        try:
+            return BRIEF_RESULT.validate_json(await read_local("morning-brief"))
+        except (httpx.HTTPError, ValueError, TypeError, AttributeError):
+            return MorningBriefResult("unavailable", APP_UNAVAILABLE)
 
     @mcp.tool(
         annotations=annotations,

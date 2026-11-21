@@ -1,11 +1,12 @@
 """Append-only live documents serialized by the existing workspace connection lock."""
 
-from datetime import datetime
+from datetime import date, datetime
 from uuid import uuid4
 
 from pydantic import TypeAdapter
 
 from fantasy_ai.application.models import LeagueSelection, OperationBusy
+from fantasy_ai.application.season.morning_brief_models import MorningBrief
 from fantasy_ai.application.season.ports import SavedSeason
 from fantasy_ai.domain.season.models import SeasonCapture, SeasonPreferences, SeasonWatch
 from fantasy_ai.infrastructure.duckdb_repository import DuckDBWorkspaceRepository
@@ -13,6 +14,7 @@ from fantasy_ai.infrastructure.duckdb_repository import DuckDBWorkspaceRepositor
 CAPTURE = TypeAdapter(SeasonCapture)
 PREFERENCES = TypeAdapter(SeasonPreferences)
 WATCH = TypeAdapter(SeasonWatch)
+BRIEF = TypeAdapter(MorningBrief)
 
 
 class DuckDBSeasonRepository:
@@ -140,4 +142,28 @@ class DuckDBSeasonRepository:
             db.execute(
                 "INSERT INTO season_attempts VALUES (?, ?, ?, ?, ?)",
                 [str(uuid4()), selection.league_id, selection.season, at, status],
+            )
+
+    def load_morning_brief(
+        self, selection: LeagueSelection, team_id: str, brief_date: date
+    ) -> MorningBrief | None:
+        with self.workspace.connection() as db:
+            row = db.execute(
+                "SELECT document FROM season_morning_briefs "
+                "WHERE league_id=? AND season=? AND team_id=? AND brief_date=?",
+                [selection.league_id, selection.season, team_id, brief_date],
+            ).fetchone()
+        return BRIEF.validate_json(row[0]) if row else None
+
+    def save_morning_brief(self, brief: MorningBrief) -> None:
+        with self.workspace.connection() as db:
+            db.execute(
+                "INSERT INTO season_morning_briefs VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
+                [
+                    brief.league_id,
+                    brief.season,
+                    brief.team_id,
+                    brief.brief_date,
+                    BRIEF.dump_json(brief).decode(),
+                ],
             )

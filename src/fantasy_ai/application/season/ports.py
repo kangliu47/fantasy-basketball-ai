@@ -1,9 +1,10 @@
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from threading import Event
 from typing import Protocol
 
 from fantasy_ai.application.models import LeagueSelection, SessionCredentials
+from fantasy_ai.application.season.morning_brief_models import MorningBrief
 from fantasy_ai.domain.season.models import (
     SeasonCapture,
     SeasonPlayer,
@@ -58,3 +59,7 @@ class SeasonRepository(Protocol):
         self, selection: LeagueSelection, watch: SeasonWatch, expected_revision: int
     ) -> None: ...
     def record_attempt(self, selection: LeagueSelection, at: datetime, status: str) -> None: ...
+    def load_morning_brief(
+        self, selection: LeagueSelection, team_id: str, brief_date: date
+    ) -> MorningBrief | None: ...
+    def save_morning_brief(self, brief: MorningBrief) -> None: ...

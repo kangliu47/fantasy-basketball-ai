@@ -16,6 +16,7 @@ from fantasy_ai.application.projections.player_notes import PlayerNotesService
 from fantasy_ai.application.projections.premium import PremiumProjectionService
 from fantasy_ai.application.season.data_sync import DataSyncService
 from fantasy_ai.application.season.injuries import InjuryService
+from fantasy_ai.application.season.morning_brief import MorningBriefs
 from fantasy_ai.application.season.player_news import SeasonPlayerNews
 from fantasy_ai.application.season.service import SeasonService
 from fantasy_ai.application.workspace import WorkspaceService
@@ -131,6 +132,7 @@ def build_services(root: Path | None = None) -> ApplicationServices:
         season,
     )
     DataSyncService(season)
+    season.morning_briefs = MorningBriefs(season)
     return ApplicationServices(
         workspace,
         history,

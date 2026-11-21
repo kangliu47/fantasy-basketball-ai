@@ -1,5 +1,11 @@
 # Fantasy Basketball Intelligence Platform
 
+**Morning brief (November 21, 2026).** Ask Codex “What changed last night, and
+who should I check on waivers?” The in-season server reads credited league
+movement, completed NBA lines for My team and up to three pickup leads. The
+first qualifying sync after 9 a.m. New York time saves the brief locally.
+[Try the morning brief](docs/in-season-mcp.md#morning-brief).
+
 **My season** opens on available players ordered by recent ESPN roster-share
 movement. Switch to **Team fit**, set category focus beside current league gaps,
 or open a player to review dated news and compare a roster change. Use the global
@@ -18,11 +24,9 @@ A local, read-only ESPN league workspace built with **FastAPI**, **Angular**, an
 **Angular Material**. Domain Driven Design and Clean Architecture guide the
 boundaries between the fantasy model, use cases, adapters, and UI.
 
-**Latest delivery — October 25, 2026:** a separate in-season MCP server now
-implements saved outlook and overall/category player rankings, sharing the app's
-calculations and evidence checks. See [setup and current scope](docs/in-season-mcp.md).
-The server is tested locally; registration in the user's actual client remains
-unverified. The remaining in-season tool catalog is future work.
+The separate in-season MCP server also provides saved outlook and
+overall/category player rankings using the app's calculations and evidence
+checks. See [setup and current scope](docs/in-season-mcp.md).
 
 **Current direction — October 21, 2026:** the draft is complete. **Live season**
 now opens first: collect current standings, choose My team, investigate available

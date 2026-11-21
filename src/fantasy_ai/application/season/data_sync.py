@@ -1,6 +1,7 @@
 """Coordinate current-season reads; saved evidence keeps its own source clock."""
 
 import asyncio
+import logging
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from typing import Literal
@@ -17,6 +18,7 @@ from fantasy_ai.application.season.service import ACTIVE_SEASON, SeasonService, 
 from fantasy_ai.domain.league import League, Player, Team
 from fantasy_ai.domain.season.models import SeasonCapture
 
+LOGGER = logging.getLogger(__name__)
 SourceStatus = Literal["saved", "waiting", "checking", "success", "warning", "error", "skipped"]
 SyncStatus = Literal["idle", "running", "success", "partial", "error", "cancelled"]
 SOURCE_LABELS = {
@@ -237,6 +239,7 @@ class DataSyncService:
         self.workspace.operation = Operation("refresh", "success", "Current league overview saved.")
 
     async def _run(self, selected: LeagueSelection, player_id: str | None) -> None:
+        saved = None
         try:
             self._source("league", "checking")
             self._source("actuals", "checking")
@@ -331,16 +334,24 @@ class DataSyncService:
         except Exception:
             self._status, self._message = "error", "Sync failed. Saved observations retained."
         finally:
-            if self._cancelled:
-                self._status, self._message = (
-                    "cancelled",
-                    "Sync cancelled. Completed checks retained.",
-                )
             for key, source in self._sources.items():
                 if source.status in {"checking", "waiting"}:
                     self._source(key, "skipped", message="Not completed in this run.")
-            self._finished = datetime.now(UTC)
-            self.workspace.collection_running = False
+            try:
+                if saved and self.season.morning_briefs and not self._cancelled:
+                    await asyncio.to_thread(
+                        self.season.morning_briefs.publish, selected, saved, datetime.now(UTC)
+                    )
+            except Exception:
+                LOGGER.warning("Could not save the morning brief from this sync.")
+            finally:
+                if self._cancelled:
+                    self._status, self._message = (
+                        "cancelled",
+                        "Sync cancelled. Completed checks retained.",
+                    )
+                self._finished = datetime.now(UTC)
+                self.workspace.collection_running = False
 
     async def cancel(self, *, wait: bool = False) -> SyncView:
         async with self._lock:

@@ -1,5 +1,14 @@
 # Implementation plan
 
+## Codex morning brief — November 21, 2026
+
+Publish one local brief from the first qualifying morning sync. Verify credited
+standings deltas, New York game dates, explicit availability transitions, public
+trend leads, partial sources, retry behavior and a saved-only MCP round trip.
+Use the existing collection schedule and decision flow in My season. Evaluate
+daily email after checking that the morning evidence is consistently useful.
+[Morning brief contract](in-season-mcp.md#morning-brief).
+
 ## Current-season waiver candidates — November 14, 2026, latest
 
 Replace the eager alphabetical waiver list with a loading status and saved

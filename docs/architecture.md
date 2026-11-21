@@ -1,5 +1,17 @@
 # Architecture and learning guide
 
+## Morning brief — November 21, 2026
+
+`DataSyncService` publishes a dated brief after the existing ownership-first
+sync. `MorningBriefs` joins saved league checks, recent actuals and public
+evidence and reuses existing standings and fit calculations. DuckDB v11 backs
+up the previous schema and stores the first qualifying report for each
+league/season/team/date using the workspace lock. Missing morning evidence
+leaves a dated preview. The read-only loopback facade and STDIO MCP tool share
+the same report and expose a separate current-ownership flag. On APFS, migration
+backups use an independent filesystem clone to fit on disks with limited free
+space. [Use and evidence rules](in-season-mcp.md#morning-brief).
+
 ## Current-season waiver candidates — November 14, 2026, latest
 
 The saved waiver-trends response identifies available players with verified

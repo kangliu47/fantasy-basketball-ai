@@ -1,10 +1,13 @@
 """Append-only league observations, serialized through one local repository."""
 
 import shutil
+import subprocess
+import sys
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from threading import RLock
 from uuid import NAMESPACE_URL, uuid5
 
@@ -27,7 +30,7 @@ from .player_information_schema import PLAYER_INFORMATION_SCHEMA
 from .player_notes_schema import PLAYER_NOTES_SCHEMA
 from .season_schema import SEASON_SCHEMA
 
-SCHEMA_VERSION = 10
+SCHEMA_VERSION = 11
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS league_snapshots (
     snapshot_id UUID PRIMARY KEY,
@@ -74,6 +77,26 @@ class DuckDBWorkspaceRepository:
         self.legacy = LocalWorkspaceRepository(root)
         self._lock = RLock()
 
+    def _backup_before_migration(self, version: int) -> None:
+        backup_dir = self.root / "backups"
+        backup_dir.mkdir(exist_ok=True, mode=0o700)
+        stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%f")
+        backup = backup_dir / f"league-v{version}-{stamp}.duckdb"
+        with TemporaryDirectory(dir=backup_dir, prefix=".migration-") as temporary:
+            copy = Path(temporary) / backup.name
+            if sys.platform == "darwin":
+                # APFS can make an independent copy-on-write backup without duplicating pages.
+                result = subprocess.run(
+                    ["/bin/cp", "-c", str(self.path.resolve()), str(copy.resolve())],
+                    capture_output=True,
+                )
+                if result.returncode != 0:
+                    raise OSError("Could not copy the league database for migration.")
+            else:
+                shutil.copyfile(self.path, copy)
+            copy.chmod(0o600)
+            backup.hardlink_to(copy)
+
     @contextmanager
     def connection(self) -> Iterator[duckdb.DuckDBPyConnection]:
         with self._lock:
@@ -97,6 +120,7 @@ class DuckDBWorkspaceRepository:
                     [(7,)],
                     [(8,)],
                     [(9,)],
+                    [(10,)],
                     [(SCHEMA_VERSION,)],
                 ):
                     raise WorkspaceError(
@@ -113,16 +137,11 @@ class DuckDBWorkspaceRepository:
                     [(7,)],
                     [(8,)],
                     [(9,)],
+                    [(10,)],
                 ):
                     # Flush the WAL before copying under the same process-wide connection lock.
                     connection.execute("CHECKPOINT")
-                    backup_dir = self.root / "backups"
-                    backup_dir.mkdir(exist_ok=True, mode=0o700)
-                    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%f")
-                    backup = backup_dir / f"league-v{versions[0][0]}-{stamp}.duckdb"
-                    with self.path.open("rb") as source, backup.open("xb") as target:
-                        backup.chmod(0o600)
-                        shutil.copyfileobj(source, target)
+                    self._backup_before_migration(versions[0][0])
                     connection.execute("BEGIN TRANSACTION")
                     try:
                         if versions == [(1,)]:
