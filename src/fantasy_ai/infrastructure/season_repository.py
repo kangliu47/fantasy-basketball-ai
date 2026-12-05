@@ -15,6 +15,7 @@ CAPTURE = TypeAdapter(SeasonCapture)
 PREFERENCES = TypeAdapter(SeasonPreferences)
 WATCH = TypeAdapter(SeasonWatch)
 BRIEF = TypeAdapter(MorningBrief)
+HISTORY_BATCH_SIZE = 32
 
 
 class DuckDBSeasonRepository:
@@ -24,14 +25,30 @@ class DuckDBSeasonRepository:
     def load(self, selection: LeagueSelection) -> SavedSeason:
         params = [selection.league_id, selection.season]
         with self.workspace.connection() as db:
-            rows = db.execute(
-                "SELECT CASE WHEN row_number() OVER "
-                "(ORDER BY captured_at DESC, observation_id DESC)=1 "
-                "THEN document ELSE json_merge_patch(document, '{\"recent_games\":[]}') END "
-                "FROM season_observations WHERE league_id=? AND season=? "
-                "ORDER BY captured_at DESC, observation_id DESC LIMIT 2000",
-                params,
-            ).fetchall()
+            # Rank only the keys. Sorting a window of full JSON documents can exhaust
+            # DuckDB memory as the season grows, even when old game logs are discarded.
+            keys = [
+                row[0]
+                for row in db.execute(
+                    "SELECT observation_id FROM season_observations "
+                    "WHERE league_id=? AND season=? "
+                    "ORDER BY captured_at DESC, observation_id DESC LIMIT 2000",
+                    params,
+                ).fetchall()
+            ]
+            captures: list[SeasonCapture] = []
+            for start in range(0, len(keys), HISTORY_BATCH_SIZE):
+                batch = keys[start : start + HISTORY_BATCH_SIZE]
+                placeholders = ", ".join("?" for _ in batch)
+                documents = dict(
+                    db.execute(
+                        "SELECT observation_id, CASE WHEN observation_id=? THEN document "
+                        "ELSE json_merge_patch(document, '{\"recent_games\":[]}') END "
+                        f"FROM season_observations WHERE observation_id IN ({placeholders})",
+                        [keys[0], *batch],
+                    ).fetchall()
+                )
+                captures.extend(CAPTURE.validate_json(documents[key]) for key in batch)
             prefs = db.execute(
                 "SELECT document FROM season_preferences WHERE league_id=? AND season=? "
                 "ORDER BY revision DESC LIMIT 1",
@@ -47,7 +64,7 @@ class DuckDBSeasonRepository:
                 params,
             ).fetchone()
         return SavedSeason(
-            tuple(CAPTURE.validate_json(row[0]) for row in rows),
+            tuple(captures),
             PREFERENCES.validate_json(prefs[0]) if prefs else SeasonPreferences(),
             tuple(WATCH.validate_json(row[0]) for row in watches),
             watches[0][1] if watches else 0,

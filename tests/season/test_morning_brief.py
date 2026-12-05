@@ -17,6 +17,9 @@ from fantasy_ai.application.season.ports import SavedSeason
 from fantasy_ai.domain.season.injuries import SourceCheck
 from fantasy_ai.domain.season.models import SeasonCapture
 from fantasy_ai.domain.season.research import PlayerGame, PlayerGameHistory
+from fantasy_ai.infrastructure import season_repository
+from fantasy_ai.infrastructure.duckdb_repository import DuckDBWorkspaceRepository
+from fantasy_ai.infrastructure.season_repository import DuckDBSeasonRepository
 from tests.season.test_data_sync import setup
 from tests.season.test_injuries import snapshot
 from tests.season.test_recommendations import evidence
@@ -83,6 +86,28 @@ def observations(now: datetime = NOW) -> tuple[SeasonCapture, SeasonCapture]:
             for p in players
         ),
     )
+
+
+def test_saved_history_keeps_latest_game_logs_across_batches_and_scopes_league(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(season_repository, "HISTORY_BATCH_SIZE", 2)
+    before, after = observations()
+    repository = DuckDBSeasonRepository(DuckDBWorkspaceRepository(tmp_path))
+    same_time = replace(after, id="after-a")
+    newer_tie = replace(after, id="after-z")
+    older = replace(after, id="older", captured_at=before.captured_at - timedelta(days=1))
+    other = replace(after, id="other", league_id=after.league_id + 1)
+    for capture in (before, newer_tie, other, older, same_time):
+        repository.save_capture(capture)
+
+    selection = LeagueSelection(after.league_id, after.season)
+    saved = repository.load(selection).captures
+    assert [item.id for item in saved] == [newer_tie.id, same_time.id, before.id, older.id]
+    assert saved[0] == newer_tie
+    assert saved[1] == replace(same_time, recent_games=())
+    assert saved[2] == before
+    assert saved[3] == replace(older, recent_games=())
 
 
 def test_brief_distinguishes_credited_movement_game_lines_and_ownership() -> None:

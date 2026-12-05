@@ -1,5 +1,14 @@
 # Project learning journal
 
+## Sort observation keys before reading history payloads — December 5, 2026
+
+Assistant finding: the live-season query could exhaust DuckDB memory as saved
+observations accumulated because its window sorted full JSON documents. Order
+the keys first and read payloads in bounded batches. Keep the same ordering and
+history limit, and retain complete game logs only on the newest capture. Verify
+with a large read-only history and a synthetic regression before restarting the
+local backend.
+
 ## A morning brief needs two dated ownership checks — November 21, 2026
 
 User decision: try the daily brief in Codex. Assistant finding: current
