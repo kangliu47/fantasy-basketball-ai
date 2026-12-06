@@ -5,17 +5,19 @@ import { DataSyncPanel } from './data-sync-panel';
 @Component({
   selector: 'app-data-sync',
   imports: [MatButtonModule, DataSyncPanel],
-  template: `<button
-      mat-button
-      class="data-status"
-      (click)="sync.open()"
-      aria-label="Data & connection"
-      title="Connection, source dates and sync details"
-    >
-      <span class="status-dot" [class.warning]="sync.label() === 'Needs attention'"></span
-      ><span>Data &amp; connection</span
-      ><small aria-live="polite">{{ sync.label() }} · {{ sync.checkedLabel() }}</small>
-    </button>
+  template: `@if (showTrigger()) {
+      <button
+        mat-button
+        class="data-status"
+        (click)="sync.open()"
+        aria-label="Data & connection"
+        title="Connection, source dates and sync details"
+      >
+        <span class="status-dot" [class.warning]="sync.label() === 'Needs attention'"></span
+        ><span>Data &amp; connection</span
+        ><small aria-live="polite">{{ sync.label() }} · {{ sync.checkedLabel() }}</small>
+      </button>
+    }
     @defer (when sync.opened()) {
       <app-data-sync-panel [seasonSettings]="seasonSettings()" />
     }`,
@@ -49,5 +51,6 @@ import { DataSyncPanel } from './data-sync-panel';
 })
 export class DataSync {
   readonly sync = inject(DataSyncStore);
+  readonly showTrigger = input(true);
   readonly seasonSettings = input<TemplateRef<unknown> | null>(null);
 }

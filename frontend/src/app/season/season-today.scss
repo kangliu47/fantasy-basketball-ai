@@ -1,0 +1,90 @@
+:host {
+  display: block;
+  max-width: 960px;
+}
+h2 {
+  margin: 0 0 6px;
+  color: var(--showcase-heading);
+  font-size: 1.25rem;
+}
+p {
+  margin: 0 0 8px;
+}
+.today-date,
+.source {
+  color: var(--showcase-muted);
+  font-size: 0.875rem;
+}
+.today-action,
+.category-check {
+  margin-block: 14px;
+  padding: clamp(14px, 3vw, 20px);
+  background: var(--showcase-surface);
+  border: 1px solid var(--showcase-line);
+  border-radius: 14px;
+}
+.today-action h2 {
+  font-size: clamp(1.35rem, 3vw, 1.85rem);
+}
+.today-action button {
+  margin-top: 4px;
+}
+.waiver-event {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+  margin-bottom: 12px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--showcase-surface-soft);
+}
+.waiver-event small {
+  flex-basis: 100%;
+  color: var(--showcase-muted);
+}
+.roster-check {
+  padding: 0 12px;
+}
+.roster-check ul {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.player-link {
+  border: 0;
+  padding: 5px 0;
+  background: transparent;
+  color: var(--showcase-green-strong);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.heading-line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 8px;
+  align-items: center;
+}
+.heading-line h2 {
+  margin: 0;
+}
+dl {
+  margin: 6px 0 10px;
+}
+dl div {
+  display: grid;
+  grid-template-columns: minmax(90px, 1fr) minmax(0, 2fr);
+  gap: 8px;
+  padding: 8px 0;
+  border-top: 1px solid var(--showcase-line);
+}
+dt {
+  font-weight: 650;
+}
+dd {
+  margin: 0;
+}
+a {
+  color: var(--showcase-green-strong);
+}

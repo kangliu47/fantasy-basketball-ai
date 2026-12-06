@@ -18,7 +18,8 @@ import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { firstValueFrom, Subject, Subscription, takeUntil, timer } from 'rxjs';
+import { firstValueFrom, map, Subject, Subscription, takeUntil, timer } from 'rxjs';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { HelpTip } from '../core/help-tip';
 import { DataSyncStore } from '../core/data-sync-store';
 import { SeasonLandscape } from './season-landscape';
@@ -30,6 +31,18 @@ import { SeasonRecommendations } from './season-recommendations';
 import { SeasonPlayerResearch } from './season-player-research';
 import { SeasonNewsStore } from './season-news-store';
 import { SeasonApi } from './season-api';
+import { SeasonToday } from './season-today';
+import {
+  easternTime,
+  isAvailable,
+  leagueEspnUrl,
+  matchingBrief,
+  ownershipCurrent,
+  reviewablePickups,
+  rosterCheckCurrent,
+  statusLabel,
+  TodayBriefResult,
+} from './season-today-evidence';
 import {
   FitHorizon,
   FitStrategy,
@@ -45,7 +58,20 @@ import {
   SeasonWatch,
 } from './season.models';
 
-type PageTab = 'landscape' | 'outlook' | 'compare' | 'watchlist' | 'settings';
+type PageTab =
+  | 'today'
+  | 'roster'
+  | 'search'
+  | 'player'
+  | 'landscape'
+  | 'outlook'
+  | 'compare'
+  | 'watchlist'
+  | 'settings';
+export interface SeasonEntry {
+  tab: 'today' | 'outlook' | 'watchlist';
+  injuries?: boolean;
+}
 
 @Component({
   selector: 'app-season-page',
@@ -61,6 +87,7 @@ type PageTab = 'landscape' | 'outlook' | 'compare' | 'watchlist' | 'settings';
     SeasonCategoryFocus,
     SeasonScenario,
     SeasonInjuries,
+    SeasonToday,
   ],
   templateUrl: './season-page.html',
   styleUrl: './season-page.scss',
@@ -69,6 +96,7 @@ export class SeasonPage {
   readonly sync = inject(DataSyncStore);
   readonly leagueId = input.required<number>();
   readonly active = input(true);
+  readonly entry = input<SeasonEntry | null>(null);
   readonly connectRequested = output<void>();
   readonly view = signal<SeasonView | null>(null);
   readonly loading = signal(false);
@@ -77,7 +105,22 @@ export class SeasonPage {
   readonly savingWatch = signal(false);
   readonly watchSaveMessage = signal('');
   readonly revisionConflict = signal(false);
-  readonly tab = signal<PageTab>('outlook');
+  readonly tab = signal<PageTab>('today');
+  readonly searchExpanded = signal(false);
+  readonly playerSearch = signal('');
+  readonly submittedSearch = signal('');
+  readonly playerOrigin = signal<'today' | 'roster' | 'search'>('today');
+  readonly compareFromPlayer = signal(false);
+  readonly dailyPlayerId = signal('');
+  readonly dailyPlayerSources = signal(false);
+  readonly landscapeOrigin = signal<'today' | 'outlook'>('outlook');
+  readonly brief = signal<TodayBriefResult | null>(null);
+  readonly checkingBrief = signal(false);
+  readonly clock = toSignal(timer(30000, 30000).pipe(map(() => Date.now())), {
+    initialValue: Date.now(),
+  });
+  readonly easternTime = easternTime;
+  readonly statusLabel = statusLabel;
   readonly injuryMode = signal(false);
   readonly injuryInspection = signal<InjuryInspection | null>(null);
   readonly categoryNoteOpen = signal(false);
@@ -89,6 +132,8 @@ export class SeasonPage {
   readonly recommendationPanel = viewChild(SeasonRecommendations);
   readonly settingsTemplate = viewChild<TemplateRef<unknown>>('seasonContext');
   readonly journeyNav = viewChild<ElementRef<HTMLElement>>('journeyNav');
+  readonly searchField = viewChild<ElementRef<HTMLInputElement>>('searchField');
+  readonly searchToggle = viewChild<ElementRef<HTMLButtonElement>>('searchToggle');
   private readonly injector = inject(Injector);
   readonly overallInspection = signal<FitInspection | null>(null);
   private inspectionToken = 0;
@@ -150,9 +195,12 @@ export class SeasonPage {
   private readonly noteDrafts = new Map<string, string>();
   private researchGeneration = 0;
   private researchRequest?: Subscription;
+  private readonly researchVisible = computed(() =>
+    ['outlook', 'compare', 'landscape'].includes(this.tab()),
+  );
   private readonly researchKey = computed(
     () =>
-      `${this.view()?.signature}|${this.selectedCategory()}|${this.basis()}|${this.windowDays()}|${this.researchMode()}|${this.active()}|${this.leagueId()}`,
+      `${this.view()?.signature}|${this.selectedCategory()}|${this.basis()}|${this.windowDays()}|${this.researchMode()}|${this.active()}|${this.leagueId()}|${this.researchVisible()}`,
   );
   private readonly scopeStop = new Subject<void>();
 
@@ -175,10 +223,93 @@ export class SeasonPage {
     return capture?.players.filter((player) => ids.has(player.id)) ?? [];
   });
   readonly allAvailablePlayers = computed(() =>
-    (this.capture()?.players ?? []).filter(
-      (player) => ['free_agent', 'waiver'].includes(player.availability) && player.team_id === null,
-    ),
+    (this.capture()?.players ?? []).filter(isAvailable),
   );
+  readonly checkFailed = computed(
+    () =>
+      !!(this.error() || this.capture()?.pool_error || this.view()?.operation.status === 'error'),
+  );
+  readonly poolCurrent = computed(() =>
+    ownershipCurrent(this.view(), this.checkFailed(), this.clock()),
+  );
+  readonly rosterCurrent = computed(() =>
+    rosterCheckCurrent(this.view(), !!this.error(), this.clock()),
+  );
+  private readonly briefScope = computed(() => {
+    const view = this.view();
+    const team = this.selectedTeam();
+    if (
+      !this.active() ||
+      !['today', 'player'].includes(this.tab()) ||
+      !view?.capture ||
+      !team ||
+      !this.poolCurrent()
+    )
+      return '';
+    return `${view.league_id}/${view.season}/${team.id}/${view.capture.id}`;
+  });
+  readonly espnUrl = computed(() => leagueEspnUrl(this.leagueId(), this.view()?.season ?? 2027));
+  readonly dailyPlayer = computed(
+    () => this.capture()?.players.find((player) => player.id === this.dailyPlayerId()) ?? null,
+  );
+  readonly dailyPlayerPickup = computed(() => {
+    const view = this.view();
+    if (!view?.capture || !this.poolCurrent()) return null;
+    const brief = matchingBrief(view, this.brief());
+    return (
+      reviewablePickups(view.capture, brief, this.clock()).find(
+        ({ player }) => player.id === this.dailyPlayerId(),
+      )?.pickup ?? null
+    );
+  });
+  readonly dailyPlayerWaiverTime = computed(() => {
+    const player = this.dailyPlayer();
+    return this.poolCurrent() &&
+      player?.availability === 'waiver' &&
+      isAvailable(player) &&
+      Date.parse(player.waiver_clear_at ?? '') > this.clock()
+      ? player.waiver_clear_at
+      : null;
+  });
+  readonly dailySearchMatches = computed(() => {
+    const query = this.submittedSearch().toLowerCase();
+    if (!query) return [];
+    return (this.capture()?.players ?? [])
+      .filter((player) => player.name.toLowerCase().includes(query))
+      .sort((first, second) => first.name.localeCompare(second.name));
+  });
+  readonly dailyHeading = computed(() => {
+    switch (this.tab()) {
+      case 'today':
+        return 'Today';
+      case 'roster':
+        return 'My roster';
+      case 'search':
+        return 'Player search';
+      case 'player':
+        return this.dailyPlayer()?.name ?? 'Player evidence';
+      case 'landscape':
+        return 'League standings';
+      case 'outlook':
+        return this.injuryMode() ? 'Injury opportunities' : 'Waivers';
+      case 'compare':
+        return 'Compare moves';
+      case 'watchlist':
+        return 'Watchlist';
+      case 'settings':
+        return 'Team & settings';
+    }
+  });
+  readonly activeNav = computed(() => {
+    switch (this.tab()) {
+      case 'player':
+        return this.playerOrigin();
+      case 'landscape':
+        return this.landscapeOrigin();
+      default:
+        return this.tab();
+    }
+  });
   readonly availablePlayers = computed(() => {
     const capture = this.capture();
     const term = this.search().trim().toLowerCase();
@@ -263,6 +394,30 @@ export class SeasonPage {
 
   constructor() {
     effect(() => {
+      const entry = this.entry();
+      if (entry)
+        untracked(() => {
+          if (entry.injuries) this.openInjuries();
+          else if (entry.tab === 'outlook') this.openOverall();
+          else this.openTab(entry.tab);
+        });
+    });
+    effect((onCleanup) => {
+      const scope = this.briefScope();
+      this.brief.set(null);
+      this.checkingBrief.set(!!scope);
+      if (!scope) return;
+      const request = this.api.morningBrief().subscribe({
+        next: (result) => {
+          if (scope !== this.briefScope()) return;
+          this.brief.set(result);
+          this.checkingBrief.set(false);
+        },
+        error: () => this.checkingBrief.set(false),
+      });
+      onCleanup(() => request.unsubscribe());
+    });
+    effect(() => {
       const revision = this.sync.revision();
       const active = this.active();
       if (revision > 0 && active) untracked(() => this.retry());
@@ -291,7 +446,11 @@ export class SeasonPage {
       if (this.displayedLeagueId !== leagueId) {
         if (this.displayedLeagueId !== null) {
           untracked(() => this.rememberReason(this.displayedLeagueId!));
-          this.tab.set('outlook');
+          this.tab.set('today');
+          this.playerSearch.set('');
+          this.submittedSearch.set('');
+          this.dailyPlayerId.set('');
+          this.compareFromPlayer.set(false);
           this.injuryMode.set(false);
           this.researchMode.set('overall');
         }
@@ -341,7 +500,7 @@ export class SeasonPage {
     this.researchRequest?.unsubscribe();
     this.research.set(null);
     this.researchError.set(null);
-    if (!this.active() || !signature || !this.selectedCategory()) {
+    if (!this.active() || !signature || !this.selectedCategory() || !this.researchVisible()) {
       this.researchLoading.set(false);
       return;
     }
@@ -464,7 +623,7 @@ export class SeasonPage {
   }
 
   inspectCategory(category: string) {
-    this.openTab('landscape');
+    this.openStandings('outlook');
     this.selectedCategory.set(category);
     this.researchMode.set('category');
   }
@@ -615,15 +774,106 @@ export class SeasonPage {
     this.selectedCategory.set(code);
   }
 
+  openInjuries() {
+    this.openTab('outlook');
+    this.injuryMode.set(true);
+  }
+
+  openStandings(origin: 'today' | 'outlook') {
+    this.landscapeOrigin.set(origin);
+    this.openTab('landscape');
+  }
+
+  openDailyPlayer(id: string, origin: 'today' | 'roster' | 'search') {
+    this.dailyPlayerId.set(id);
+    this.dailyPlayerSources.set(false);
+    this.playerOrigin.set(origin);
+    this.openTab('player');
+  }
+
+  loadDailyPlayerSources(event: Event) {
+    if ((event.target as HTMLDetailsElement).open) this.dailyPlayerSources.set(true);
+  }
+
+  playerAvailability(player: SeasonPlayer): string {
+    if (player.availability === 'rostered') {
+      return this.capture()?.teams.find((team) => team.id === player.team_id)?.name ?? 'Rostered';
+    }
+    if (player.availability === 'free_agent') return 'Free agent';
+    if (player.availability === 'waiver') return 'On waivers';
+    return 'Availability not captured';
+  }
+
+  openCompareFromPlayer(asDrop: boolean) {
+    const player = this.dailyPlayer();
+    if (!player) return;
+    if (asDrop) this.chooseDrop(player.id);
+    else if (this.poolCurrent() && isAvailable(player)) this.selectedCandidates.set([player.id]);
+    else return;
+    this.compareFromPlayer.set(true);
+    this.comparisonHorizon.set('per_game');
+    this.openTab('compare');
+  }
+
+  openCompare() {
+    this.compareFromPlayer.set(false);
+    this.openTab('compare');
+  }
+
+  togglePlayerSearch() {
+    this.searchExpanded.update((open) => !open);
+    afterNextRender(
+      () => {
+        const target = this.searchExpanded() ? this.searchField : this.searchToggle;
+        target()?.nativeElement.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  submitPlayerSearch() {
+    this.submittedSearch.set(this.playerSearch().trim());
+    this.searchExpanded.set(false);
+    if (this.tab() === 'search') this.focusHeading();
+    else this.openTab('search');
+  }
+
+  openRosterFit() {
+    this.openOverall();
+    afterNextRender(() => this.recommendationPanel()?.openRosterReview(), {
+      injector: this.injector,
+    });
+  }
+
+  returnFromDetail() {
+    switch (this.tab()) {
+      case 'player':
+        this.openTab(this.playerOrigin());
+        break;
+      case 'compare':
+        this.openTab('player');
+        break;
+      case 'landscape':
+        if (this.landscapeOrigin() === 'today') this.openTab('today');
+        else this.openOverall();
+        break;
+    }
+  }
+
+  private focusHeading() {
+    afterNextRender(() => this.journeyNav()?.nativeElement.focus(), { injector: this.injector });
+  }
+
   openTab(tab: PageTab) {
     if (tab !== this.tab()) {
       this.watchSaveMessage.set('');
-      afterNextRender(() => this.journeyNav()?.nativeElement.focus(), { injector: this.injector });
+      this.focusHeading();
     }
     this.recommendationPanel()?.back(false);
     this.overallInspection.set(null);
     this.categoryNoteOpen.set(false);
     this.tab.set(tab);
+    if (tab !== 'compare') this.compareFromPlayer.set(false);
     if (tab === 'landscape') this.researchMode.set('category');
     if (tab === 'outlook' || tab === 'compare') this.researchMode.set('overall');
   }

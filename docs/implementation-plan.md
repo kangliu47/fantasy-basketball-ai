@@ -1,5 +1,26 @@
 # Implementation plan
 
+## Today-first live season — December 6, 2026
+
+The approved daily flow leads from a saved morning signal or roster exception to
+player evidence and the existing waiver comparison. A direct standings link
+opens detailed credited totals. More keeps injury opportunities, Watchlist,
+Draft, History and Data & connection reachable. See the [approved UX audit](today-ux-audit-2026-12-06.md).
+
+Remaining ESPN parity, in priority order:
+
+1. Capture dated lineup and IR assignments, actual lock times and the credited
+   games and verified caps by slot. Those would let Today distinguish a lineup
+   task from a status warning and show measured cap pace.
+2. Verify the actual claim submission cutoff and an auditable completed FAAB
+   report with winning and losing offers. Review comparable bids and acquisition
+   rules before adding bid guidance.
+3. Verify league-specific Player Rater and its category and time basis so it can
+   appear alongside team fit with its own source label.
+4. Wire a named two-sided trade comparison after both rosters, eligible slots,
+   same-window contributions and each team’s category context can be verified.
+   Keep waived-player add/drop comparisons usable on their existing evidence.
+
 ## Codex morning brief — November 21, 2026
 
 Publish one local brief from the first qualifying morning sync. Verify credited
