@@ -1,6 +1,8 @@
 @if (screen() === 'compare') {
   <app-season-alternatives
     [view]="view()"
+    [basis]="basis()"
+    [days]="days()"
     [overview]="currentOverview()"
     [result]="currentResult()"
     [selectedIds]="selectedIds()"

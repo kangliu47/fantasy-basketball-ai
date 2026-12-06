@@ -133,6 +133,105 @@
       <p>These are hypothetical starts, not verified schedule or lineup opportunities.</p>
     </article>
   }
+  @if (canCompareImpact() && selectedIds().length) {
+    <article class="surface">
+      <h3>Seven-day impact on credited totals</h3>
+      <p>Compare each named pickup with keeping {{ name(dropId()) }} under the starts above.</p>
+      <div class="controls" role="group" aria-label="Choose a pickup to calculate">
+        @for (id of selectedIds(); track id) {
+          <button
+            mat-stroked-button
+            type="button"
+            [attr.aria-pressed]="impactTarget() === id"
+            (click)="impactTarget.set(id)"
+          >
+            {{ name(id) }}
+          </button>
+        }
+      </div>
+      @if (impact.isLoading()) {
+        <p role="status">Calculating the seven-day scenario…</p>
+      } @else if (impact.error()) {
+        <p class="notice error" role="alert">
+          Could not read the saved scenario.
+          <button mat-button type="button" (click)="impact.reload()">Retry</button>
+        </p>
+      } @else if (impact.hasValue()) {
+        @let report = impact.value();
+        @if (report.data; as move) {
+          <p>
+            {{ name(impactTarget()) }} · {{ addedStarts() }} incoming /
+            {{ removedStarts() }} outgoing credited starts
+          </p>
+          @if (report.evidence; as evidence) {
+            <p>
+              Totals {{ evidence.observed_at | date: 'medium' }} · Availability
+              {{ (evidence.pool_captured_at | date: 'medium') || 'unknown' }} · Rate source
+              {{ (evidence.selected_source_at | date: 'medium') || 'unknown' }}
+              @if (basis() === 'recent' && evidence.actual_start && evidence.actual_end) {
+                · {{ evidence.actual_start }} through {{ evidence.actual_end }}
+              }
+            </p>
+          }
+          @if (basis() === 'recent') {
+            <p>
+              @for (player of move.players; track player.player_id) {
+                <span
+                  >{{ player.name }} · {{ player.actual_games ?? 'Unknown' }} games in sample</span
+                ><br />
+              }
+            </p>
+          }
+          @for (team of move.teams; track team.team_id) {
+            <div class="table-scroll">
+              <table aria-label="Credited totals and hypothetical starts">
+                <thead>
+                  <tr>
+                    <th scope="col">Category</th>
+                    <th scope="col">Credited</th>
+                    <th scope="col">Keep</th>
+                    <th scope="col">Add/drop</th>
+                    <th scope="col">Change</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (category of team.categories; track category.category) {
+                    <tr>
+                      <th scope="row">{{ category.category }}</th>
+                      <td>
+                        {{ branchValue(category.credited, category) }}
+                        @if (category.shooting; as shooting) {
+                          <small>{{ shootingLine(shooting.credited) }}</small>
+                        }
+                      </td>
+                      <td>
+                        {{ branchValue(category.keep, category) }}
+                        @if (category.shooting; as shooting) {
+                          <small>Future {{ shootingLine(shooting.keep_addition) }}</small>
+                        }
+                      </td>
+                      <td>
+                        {{ branchValue(category.alternative, category) }}
+                        @if (category.shooting; as shooting) {
+                          <small>Future {{ shootingLine(shooting.alternative_addition) }}</small>
+                        }
+                      </td>
+                      <td>{{ impactDelta(category) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        }
+        <ul [attr.role]="report.data ? null : 'alert'">
+          @for (limitation of report.limitations; track limitation.code) {
+            <li>{{ limitation.message }}</li>
+          }
+        </ul>
+      }
+    </article>
+  }
   @if (loading()) {
     <p role="status">Comparing saved contributions…</p>
   }

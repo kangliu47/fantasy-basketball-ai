@@ -1,6 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { WaiverTrends } from './injury.models';
+import { MoveRequest, MoveResult } from './season-moves.models';
 import { TodayBriefResult } from './season-today-evidence';
 import {
   SeasonComparison,
@@ -24,6 +25,12 @@ export class SeasonApi {
 
   morningBrief() {
     return this.http.get<TodayBriefResult>('/api/season/agent/morning-brief');
+  }
+
+  compareMove(request: MoveRequest) {
+    return this.http.get<MoveResult>('/api/season/agent/moves', {
+      params: { request: JSON.stringify(request) },
+    });
   }
 
   refresh(leagueId: number, season = 2027) {
