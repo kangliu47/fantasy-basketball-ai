@@ -187,6 +187,43 @@ describe('SeasonPage', () => {
     expect(fixture.nativeElement.querySelectorAll('table')).toHaveLength(0);
   });
 
+  it('keeps saved eligibility and an injury designation separate from dated slots and roto usage', async () => {
+    const capture = populatedView.capture!;
+    await load(
+      {
+        ...populatedView,
+        connection: 'disconnected',
+        capture: {
+          ...capture,
+          scoring_format: 'ROTO',
+          players: capture.players.map((player) =>
+            player.id === 'own-1' ? { ...player, positions: ['SF', 'PF'], status: 'IR' } : player,
+          ),
+        },
+      },
+      null,
+    );
+    const root = fixture.nativeElement as HTMLElement;
+    const todayRoster = root.querySelector('.roster-check')!;
+    expect(todayRoster.textContent).toContain('Injury reserve designation at the saved check');
+    expect(todayRoster.textContent).toContain('starting, bench and IR slots are unknown');
+    expect(todayRoster.textContent?.replace(/\s+/g, ' ')).toContain(
+      'Season-long roto games played and maximums by slot are unknown',
+    );
+    todayRoster.querySelector<HTMLButtonElement>('.heading-line button')!.click();
+    fixture.detectChanges();
+    const roster = root.querySelector('[aria-label="Saved roster"]')!;
+    expect(roster.querySelector('.daily-player-list')?.textContent?.replace(/\s+/g, ' ')).toContain(
+      'Eligible: SF / PF · Injury reserve designation',
+    );
+    expect(roster.textContent?.replace(/\s+/g, ' ')).toContain(
+      'credited games played, the maximum, remaining games and projected pace are unknown',
+    );
+    expect(roster.querySelector('a')?.getAttribute('href')).toBe(
+      'https://fantasy.espn.com/basketball/league?leagueId=123&seasonId=2027',
+    );
+  });
+
   it('uses a matching current morning brief on Today and keeps processing separate from the cutoff', async () => {
     const page = fixture.componentInstance;
     const at = new Date(page.clock()).toISOString();
@@ -604,6 +641,9 @@ describe('SeasonPage', () => {
     page.chooseDrop('own-1');
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Set both credited-start assumptions');
+    expect(fixture.nativeElement.textContent?.replace(/\s+/g, ' ')).toContain(
+      'Future lineup opportunities and remaining season cap are unverified',
+    );
     http.expectNone((r) => r.url === '/api/season/recommendations');
   });
   function evidenceResponse(basis: FitBasis = 'recent', days = 7) {

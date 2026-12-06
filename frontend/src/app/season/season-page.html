@@ -395,7 +395,8 @@
               <p>No saved player details for this roster.</p>
             }
             <p>
-              Starting, bench and IR slots and positional games-cap pace aren’t captured.
+              Today’s starting, bench and IR slots are unknown. For each season-long roto slot,
+              credited games played, the maximum, remaining games and projected pace are unknown.
               <a [href]="espnUrl()" target="_blank" rel="noopener noreferrer"
                 >Open league on ESPN</a
               >
@@ -526,8 +527,12 @@
                 {{ player.name }}
               </button>
               <span
-                >{{ player.positions.join(' / ') || 'Positions not captured' }} ·
-                {{ origin === 'roster' ? statusLabel(player) : playerAvailability(player) }}</span
+                >{{
+                  player.positions.length
+                    ? (origin === 'roster' ? 'Eligible: ' : '') + player.positions.join(' / ')
+                    : 'Positions not captured'
+                }}
+                · {{ origin === 'roster' ? statusLabel(player) : playerAvailability(player) }}</span
               >
             </li>
           }

@@ -59,9 +59,10 @@
     <p>
       {{
         horizon() === 'per_game'
-          ? 'Per-game difference: one played game of each target versus one played game of the same replacement. This does not assume equal future playing time.'
+          ? 'Per-game difference: one played game of each target versus one played game of the same replacement. Future playing time is unverified.'
           : 'Manual next-seven-day scenario. Apply the same incoming/outgoing credited-start assumptions to each alternative. If these observed rates continue; not a forecast.'
       }}
+      Future lineup opportunities and remaining season cap are unverified.
     </p>
     <details [open]="horizon() === 'seven_day'">
       <summary>Scenario options</summary>

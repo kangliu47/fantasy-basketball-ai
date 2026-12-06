@@ -1,5 +1,15 @@
 # Implementation plan
 
+## Today roster evidence and Mac review — December 6, 2026
+
+The existing roster views distinguish eligible positions and injury status from
+dated assignments. They report unknown season-long credited games, maximums,
+remaining games and projected pace. The next evidence milestone needs a
+sanitized read through the established ESPN path with verified league, team,
+date and credited slot coverage. In the meantime, the compiled Mac demo supports
+the Today, roster and waiver comparison journey with invented data.
+[Evidence contract and demo](today-roster-evidence-contract.md).
+
 ## Today-first live season — December 6, 2026
 
 The approved daily flow leads from a saved morning signal or roster exception to
