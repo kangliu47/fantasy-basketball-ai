@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en" data-ui-style="fantasy-analytics-v1">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Interactive synthetic preview of daily fantasy basketball decisions." />
+    <title>Today · Fantasy Basketball</title>
+    <link rel="stylesheet" href="showcase-theme.css" />
+    <link rel="stylesheet" href="today-preview.css" />
+    <script src="today-preview.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#view-heading">Skip to content</a>
+    <div class="app-shell">
+      <header class="showcase-header">
+        <div class="showcase-brand">Fantasy Basketball <small>Synthetic preview</small></div>
+        <button class="showcase-button utility" type="button" id="data-button">Data &amp; connection</button>
+      </header>
+      <div class="navigation">
+        <nav aria-label="Daily decisions">
+          <a class="showcase-button nav-link" href="#today" data-tab="today" aria-current="page">Today</a>
+          <a class="showcase-button nav-link" href="#roster" data-tab="roster">My roster</a>
+          <a class="showcase-button nav-link" href="#waivers" data-tab="waivers">Waivers</a>
+          <a class="showcase-button nav-link" href="#compare" data-tab="compare">Compare<span class="desktop-word"> moves</span></a>
+        </nav>
+        <div class="tools">
+          <form id="player-search" role="search">
+            <label class="visually-hidden" for="query">Search players</label>
+            <input type="search" id="query" placeholder="Search players" autocomplete="off" maxlength="60" />
+            <button class="showcase-button" type="submit">Search</button>
+          </form>
+          <button class="showcase-button" type="button" id="more-button">More</button>
+        </div>
+      </div>
+    </div>
+    <main class="showcase-page" id="page"></main>
+    <dialog id="data-dialog" class="showcase-card" aria-labelledby="data-title">
+      <h2 id="data-title">Data &amp; connection</h2>
+      <div id="source-details"></div>
+      <details id="preview-settings">
+        <summary>Try a preview state</summary>
+        <label for="preview-state">Example data</label>
+        <select id="preview-state">
+          <option value="ready">Waiver lead</option>
+          <option value="quiet">Nothing urgent</option>
+          <option value="partial">Incomplete evidence</option>
+          <option value="stale">Stale ownership</option>
+          <option value="offline">Offline · check failed</option>
+          <option value="empty">No league saved</option>
+        </select>
+      </details>
+      <form method="dialog" class="dialog-actions"><button class="showcase-button">Close</button></form>
+    </dialog>
+    <dialog id="more-dialog" class="showcase-card" aria-labelledby="more-title">
+      <h2 id="more-title">More</h2>
+      <p class="meta">These destinations keep their existing workflows. The links open earlier synthetic previews where available.</p>
+      <h3>Research</h3>
+      <ul>
+        <li><a href="injury-opportunities-preview.html">Injury opportunities</a></li>
+        <li><a href="my-season-preview.html">Watchlist and player research preview</a></li>
+        <li><a href="season-workflow-preview.html">Category playbook and scenario research</a></li>
+      </ul>
+      <h3>Draft</h3>
+      <ul><li><a href="draft-companion-preview.html">Prepare</a></li><li><a href="auction-night-preview.html">Auction companion</a></li></ul>
+      <h3>History</h3>
+      <ul>
+        <li><a href="app-preview.html">My profile, Competitor teams and League comparison</a></li>
+      </ul>
+      <form method="dialog" class="dialog-actions"><button class="showcase-button">Close</button></form>
+    </dialog>
+  </body>
+</html>
