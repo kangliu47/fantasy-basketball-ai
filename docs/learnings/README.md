@@ -1,5 +1,14 @@
 # Project learning journal
 
+## Use the same keep branch for a stacked roster move — December 6, 2026
+
+Assistant finding: if the proposed waiver drop would still start under a
+trade-only offer, include its future contributions in both shooting ratios.
+Its counting contributions cancel in the trade-only delta even when its
+counting rate is unavailable. Compare the combined action against the same
+keep branch so previously credited volume and unchanged starts are counted
+once. [Scenario evidence rules](../roto-trade-waiver-scenarios.md).
+
 ## Preserve the date and slot behind roto usage — December 6, 2026
 
 User decision: review roster checks and waiver comparison in the compiled local

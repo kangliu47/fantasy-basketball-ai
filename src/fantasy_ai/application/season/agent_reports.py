@@ -3,6 +3,7 @@
 import base64
 import json
 from dataclasses import asdict, dataclass, replace
+from datetime import UTC, datetime
 from hashlib import sha256
 from typing import Literal
 
@@ -23,16 +24,18 @@ from fantasy_ai.application.season.agent_models import (
     TeamChoice,
     failure,
 )
+from fantasy_ai.application.season.move_models import AddDrop, TradeOffer
+from fantasy_ai.application.season.move_reports import MoveError, build_move_report
 from fantasy_ai.application.season.service import (
     ACTIVE_SEASON,
     SeasonPlayerFitView,
     SeasonService,
     SeasonView,
 )
-from fantasy_ai.domain.season.fit_evidence import select_fit_rates
-from fantasy_ai.domain.season.models import CALCULATION_VERSION
+from fantasy_ai.domain.season.fit_evidence import FitEvidence, select_fit_rates
+from fantasy_ai.domain.season.models import CALCULATION_VERSION, SeasonCapture
 from fantasy_ai.domain.season.recommendations import PLAYER_FIT_VERSION, PlayerFit
-from fantasy_ai.domain.season.research import rank_population
+from fantasy_ai.domain.season.research import ResearchBasis, rank_population
 
 
 class ReportError(WorkspaceError):
@@ -59,6 +62,23 @@ class Snapshot:
 
 def digest(value: object) -> str:
     return sha256(json.dumps(value, sort_keys=True, default=str).encode()).hexdigest()
+
+
+def report_evidence(capture: SeasonCapture, view: SeasonView, source: FitEvidence) -> Evidence:
+    return Evidence(
+        capture.id,
+        capture.captured_at,
+        capture.pool_captured_at,
+        source.recent_captured_at,
+        source.actual_start,
+        source.actual_end,
+        view.projection_version,
+        view.projection_captured_at,
+        source.source_captured_at,
+        CALCULATION_VERSION,
+        PLAYER_FIT_VERSION,
+        source.version,
+    )
 
 
 class SeasonAgentReports:
@@ -129,31 +149,142 @@ class SeasonAgentReports:
                     capture, scenario.basis, scenario.days, view.projection_captured_at
                 )[1]
             )
-            evidence = Evidence(
-                capture.id,
-                capture.captured_at,
-                capture.pool_captured_at,
-                source.recent_captured_at,
-                source.actual_start,
-                source.actual_end,
-                view.projection_version,
-                view.projection_captured_at,
-                source.source_captured_at,
-                CALCULATION_VERSION,
-                PLAYER_FIT_VERSION,
-                source.version,
-            )
+            evidence = report_evidence(capture, view, source)
         return Snapshot(selection, view, scenario, context, evidence, fit)
 
     async def check(self, snap: Snapshot) -> None:
-        if self.selection(snap.selection.league_id, snap.selection.season) != snap.selection:
-            raise OperationBusy("The selected scope changed.")
-        current = await self.service.view(snap.selection)
-        self.selection(snap.selection.league_id, snap.selection.season)
-        if current.signature != snap.view.signature or (
-            snap.fit and current.operation.status == "running"
+        await self.check_view(
+            snap.selection, snap.view.signature, require_idle=snap.fit is not None
+        )
+
+    async def check_view(
+        self, selection: LeagueSelection, signature: str, *, require_idle: bool
+    ) -> None:
+        self.selection(selection.league_id, selection.season)
+        current = await self.service.view(selection)
+        self.selection(selection.league_id, selection.season)
+        if current.signature != signature or (
+            require_idle and current.operation.status == "running"
         ):
             raise OperationBusy("Evidence changed or refresh started during this read.")
+
+    async def compare_moves(
+        self,
+        context: ContextRef,
+        basis: ResearchBasis,
+        days: Literal[7, 15, 30],
+        trade: TradeOffer | None,
+        add_drop: AddDrop | None,
+    ) -> AgentResult:
+        try:
+            selection = self.selection(context.league_id, context.season)
+            view = await self.service.view(selection)
+            if view.signature != context.signature or view.preferences.team_id != context.team_id:
+                raise ReportError("CONTEXT_CHANGED", "The selected team or evidence changed.")
+            if view.operation.status == "running":
+                raise OperationBusy("Wait for collection to finish.")
+            my_team = (
+                next((t for t in view.capture.teams if t.id == context.team_id), None)
+                if view.capture
+                else None
+            )
+            if my_team is None:
+                raise ReportError("TEAM_SELECTION_REQUIRED", "Choose My team in the local app.")
+            capture, source = await self.service.fit_rates(selection, view, basis, days)
+            await self.check_view(selection, context.signature, require_idle=True)
+            sync = self.service.sync
+            data = build_move_report(
+                capture,
+                my_team,
+                source,
+                days,
+                trade,
+                add_drop,
+                now=datetime.now(UTC),
+                ownership_usable=sync is None or sync.ownership_ready(),
+            )
+            coverage = data.coverage
+            limits = [
+                Limitation(
+                    "CONDITIONAL_STARTS",
+                    "Only named future starts are included. Check schedules, position, slot "
+                    "capacity, caps, pace and lineup locks in ESPN before using these assumptions.",
+                ),
+                Limitation(
+                    "NO_ROTO_FORECAST",
+                    "Gaps describe saved standings. The alternatives estimate contributions "
+                    "under the specified starts and give no forecast of season ranks or points.",
+                ),
+            ]
+            if (
+                coverage.roster_ownership != "fresh"
+                or not coverage.last_ownership_check_usable
+                or (add_drop is not None and coverage.waiver_pool != "fresh")
+            ):
+                limits.append(Limitation("DATED_OWNERSHIP", "Check current ownership in ESPN."))
+            if add_drop is not None and not coverage.pool_complete:
+                limits.append(
+                    Limitation("PARTIAL_POOL", "The saved pool covers only observed players.")
+                )
+            pickup = next((row for row in data.players if row.role == "add"), None)
+            if pickup and pickup.availability == "waiver":
+                limits.append(
+                    Limitation(
+                        "WAIVER_CONDITIONAL",
+                        "A claim must clear before its included starts and lineup locks."
+                        if pickup.waiver_clear_at
+                        else "Waiver clearance is unknown. Check timing before counting starts.",
+                    )
+                )
+            if coverage.credited_baseline != "fresh" or coverage.production != "fresh":
+                limits.append(
+                    Limitation("DATED_RATES_OR_BASELINE", "Check the saved source timestamps.")
+                )
+            if (
+                coverage.recent_collection_gap
+                or not coverage.production_complete_for_assumed_starts
+            ):
+                limits.append(
+                    Limitation(
+                        "PRODUCTION_GAP",
+                        "Review player rate coverage and the saved sample before using deltas.",
+                    )
+                )
+            if any(c.credited is None for team in data.teams for c in team.categories):
+                limits.append(
+                    Limitation("BASELINE_GAP", "Some credited category totals are missing.")
+                )
+            if any(c.delta is None for team in data.teams for c in team.categories):
+                limits.append(
+                    Limitation("INCOMPLETE_DELTAS", "Some category deltas lack rates or baselines.")
+                )
+            return AgentResult(
+                "partial",
+                data=data,
+                context=context,
+                evidence=report_evidence(capture, view, source),
+                limitations=tuple(limits),
+                next_actions=(
+                    NextAction(
+                        "compare_in_season_moves",
+                        "Use each team's gaps and buffers to propose a named exchange. Compare "
+                        "equal starts first, then test reduced starts where slots are tight.",
+                    ),
+                    NextAction(
+                        "rank_in_season_players",
+                        "For a category to chase or protect, use the existing rankings to find "
+                        "a named pickup. Compare it with a specific roster player.",
+                    ),
+                ),
+            )
+        except ReportError as error:
+            return failure(error.code, str(error), changed=error.code == "CONTEXT_CHANGED")
+        except MoveError as error:
+            return AgentResult("unavailable", limitations=(Limitation(error.code, str(error)),))
+        except OperationBusy:
+            return failure("CONTEXT_CHANGED", "Evidence changed during the read.", changed=True)
+        except WorkspaceError:
+            return failure("SOURCE_UNAVAILABLE", "Saved season evidence could not be read.")
 
     @staticmethod
     def coverage(view: SeasonView) -> Coverage:

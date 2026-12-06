@@ -401,7 +401,7 @@ class SeasonService:
         )
         return await self.view(selection)
 
-    async def _fit_rates(
+    async def fit_rates(
         self, selection: LeagueSelection, view: SeasonView, basis: ResearchBasis, days: int
     ) -> tuple[SeasonCapture, FitEvidence]:
         if basis not in {"recent", "projection"} or days not in {7, 15, 30}:
@@ -439,7 +439,7 @@ class SeasonService:
         )
         if capture is None or team is None:
             raise WorkspaceError("Refresh saved evidence and choose My team first.")
-        capture, evidence = await self._fit_rates(selection, view, basis, days)
+        capture, evidence = await self.fit_rates(selection, view, basis, days)
         self._validate_focus(capture, focus_categories)
         return SeasonPlayerFitView(
             view.signature,
@@ -481,7 +481,7 @@ class SeasonService:
         )
         if capture is None or team is None:
             raise WorkspaceError("Refresh saved evidence and choose My team first.")
-        capture, evidence = await self._fit_rates(selection, view, basis, days)
+        capture, evidence = await self.fit_rates(selection, view, basis, days)
         self._validate_focus(capture, focus_categories)
         drop = next((p for p in capture.players if p.id == drop_id), None)
         if drop is None or drop.id not in team.roster:

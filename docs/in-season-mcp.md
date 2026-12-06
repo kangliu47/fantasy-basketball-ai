@@ -8,6 +8,7 @@ from historical research and the live-auction server.
 | `get_morning_brief` | Read today's standings movement, last game day's NBA lines and up to three pickup signals |
 | `get_in_season_outlook` | Start here for configured live scope, standings, priorities, source dates and a small waiver/roster shortlist |
 | `rank_in_season_players` | Rank both populations under an explicit actuals/projection scenario, overall or in one category |
+| `compare_in_season_moves` | Compare named trades for both teams and a named add/drop, independently or combined |
 
 Open the local app with its normal Mac launcher. Saved evidence works while
 disconnected from ESPN. Choose My team in Live season if setup is incomplete.
@@ -48,6 +49,28 @@ server after updating the project.
   the saved morning edition stays stable. Use outlook and rankings for later
   category questions. Email delivery is a separate future slice.
 
+## Named trades and add/drop
+
+Pass the outlook's `context` and choose `basis` (`recent` or `projection`)
+and `days` (7, 15 or 30). A `trade` contains `send` and `receive` lists with
+one or two players each. For each player, pass `player` (saved name or ESPN
+ID), `starts_if_kept` on the current team and `starts_if_traded` on the
+receiving team. An optional `add_drop` contains `add`, `drop`, `added_starts`
+and `dropped_starts` for My team. Use 0–7 assumed credited starts per player
+over the same seven days. A standalone add/drop omits `trade`.
+
+The response compares each alternative with keeping the affected players.
+The trade shows both teams. A stacked add/drop also shows My team's combined
+result. FG% and FT% branch rates are fractions, with deltas and saved
+gaps/buffers in percentage points. Counting values use native totals. For
+example, compare moving a 3PM lead into STL/BLK, then check whether the
+combined move recovers the AST loss. Rerun with fewer assumed starts if a
+slot is crowded. Saved position labels help review the assumption, while
+actual lineup slots, cap/pace and ESPN Player Rater are unverified in v1.
+The result is `partial` even when all eight deltas are computable. Use ESPN
+to check current ownership, waiver clearance and creditable starts.
+[Scenario decision contract](roto-trade-waiver-scenarios.md).
+
 ## Server entry point
 
 Use the project's Python interpreter as the STDIO command, with arguments:
@@ -61,7 +84,8 @@ the in-season STDIO server in Codex before invoking its tools. Restart the
 backend to load the new facade before using the proxy.
 
 The proxy calls `/api/health` and the `/api/season/agent/morning-brief`,
-`/api/season/agent/outlook` and `/api/season/agent/rankings` routes on
+`/api/season/agent/outlook`, `/api/season/agent/rankings` and
+`/api/season/agent/moves` routes on
 `http://127.0.0.1:8765`. It checks the app identity,
 follows no redirects, ignores environment proxies and validates typed results.
 The STDIO process never builds application services or opens the workspace DB.
@@ -102,15 +126,15 @@ the latest two saved daily point observations, with a missing-date count. Report
 target 12 KB for outlook and 40 KB for rankings, shortening pages with explicit
 `has_more`/cursor metadata. `page_limit` records any reduction from
 `requested_limit`; the cursor advances by the delivered page capacity. Full
-category analysis, player research/news, move comparisons, watch reads/writes and
-refresh controls remain later slices in the [design](in-season-mcp-design.md).
+category analysis, player research/news, watch reads/writes and refresh
+controls remain later slices in the [design](in-season-mcp-design.md).
 
 ## Local facade and recovery
 
-The HTTP routes are GETs. Outlook and rankings accept a single `request` query
-value containing JSON validated by closed nested Pydantic models. The morning
+The HTTP routes are GETs. Outlook, rankings and moves accept a single `request`
+query value containing JSON validated by closed nested Pydantic models. The morning
 brief takes no query arguments. The existing local host and origin protections
-apply to all three.
+apply to the season routes.
 
 The application composes existing use cases and rechecks the selection/signature
 after composition. Changed observation, projection version, team, league or a

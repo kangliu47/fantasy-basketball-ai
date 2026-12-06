@@ -6,6 +6,7 @@ from typing import Literal
 from uuid import uuid4
 
 from fantasy_ai.application.models import Operation
+from fantasy_ai.application.season.move_models import MoveData
 from fantasy_ai.application.season.service import SeasonTrend
 from fantasy_ai.domain.history.models import Category
 from fantasy_ai.domain.season.models import SeasonStanding, SeasonWaiver
@@ -157,7 +158,7 @@ class NextAction:
 @dataclass(frozen=True)
 class AgentResult:
     state: Literal["ready", "partial", "unavailable", "context_changed"]
-    data: OutlookData | RankingData | None = None
+    data: OutlookData | RankingData | MoveData | None = None
     context: ContextRef | None = None
     analysis_ref: AnalysisRef | None = None
     evidence: Evidence | None = None

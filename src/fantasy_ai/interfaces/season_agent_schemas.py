@@ -5,6 +5,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from fantasy_ai.application.season.agent_models import ContextRef, Scenario
+from fantasy_ai.application.season.move_models import AddDrop, TradeOffer, TradePlayer
 
 Code = Annotated[str, Field(min_length=1, max_length=20)]
 PlayerID = Annotated[str, Field(min_length=1, max_length=150)]
@@ -65,3 +66,50 @@ class RankRequest(ClosedRequest):
         if (self.ranking == "category") != (self.category_code is not None):
             raise ValueError("Supply a category code only in category mode.")
         return self
+
+
+Starts = Annotated[int, Field(ge=0, le=7, strict=True)]
+
+
+class TradePlayerRequest(ClosedRequest):
+    player: PlayerID
+    starts_if_kept: Starts
+    starts_if_traded: Starts
+
+    def domain(self) -> TradePlayer:
+        return TradePlayer(self.player, self.starts_if_kept, self.starts_if_traded)
+
+
+class TradeOfferRequest(ClosedRequest):
+    send: tuple[TradePlayerRequest, ...] = Field(min_length=1, max_length=2)
+    receive: tuple[TradePlayerRequest, ...] = Field(min_length=1, max_length=2)
+
+    @model_validator(mode="after")
+    def matching_package_size(self) -> "TradeOfferRequest":
+        if len(self.send) != len(self.receive):
+            raise ValueError("Send and receive the same number of players.")
+        return self
+
+    def domain(self) -> TradeOffer:
+        return TradeOffer(
+            tuple(leg.domain() for leg in self.send),
+            tuple(leg.domain() for leg in self.receive),
+        )
+
+
+class AddDropRequest(ClosedRequest):
+    add: PlayerID
+    drop: PlayerID
+    added_starts: Starts
+    dropped_starts: Starts
+
+    def domain(self) -> AddDrop:
+        return AddDrop(self.add, self.drop, self.added_starts, self.dropped_starts)
+
+
+class MoveRequest(ClosedRequest):
+    context: ContextRequest
+    basis: Literal["recent", "projection"]
+    days: Literal[7, 15, 30]
+    trade: TradeOfferRequest | None = None
+    add_drop: AddDropRequest | None = None
