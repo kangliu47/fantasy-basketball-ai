@@ -1,6 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { WaiverTrends } from './injury.models';
+import { TodayBriefResult } from './season-today-evidence';
 import {
   SeasonComparison,
   SeasonView,
@@ -19,6 +20,10 @@ export class SeasonApi {
 
   view(leagueId: number, season = 2027) {
     return this.http.get<SeasonView>('/api/season', { params: this.params(leagueId, season) });
+  }
+
+  morningBrief() {
+    return this.http.get<TodayBriefResult>('/api/season/agent/morning-brief');
   }
 
   refresh(leagueId: number, season = 2027) {

@@ -9,7 +9,7 @@ import { LeagueComparisonPage } from './analytics/league-comparison-page';
 import { DraftWorkspace } from './draft/draft-workspace';
 import { AuctionOpportunities } from './draft/auction-opportunities';
 import { DraftMode } from './draft/draft.models';
-import { SeasonPage } from './season/season-page';
+import { SeasonEntry, SeasonPage } from './season/season-page';
 import { DataSync } from './core/data-sync';
 import { DataSyncStore } from './core/data-sync-store';
 
@@ -36,6 +36,7 @@ type Workspace = 'draft' | 'live' | 'history';
 export class App implements OnInit {
   readonly seasonPage = viewChild<SeasonPage>('seasonPage');
   readonly section = signal<Section>('live');
+  readonly seasonEntry = signal<SeasonEntry | null>(null);
   readonly draftMode = signal<DraftMode>('auction');
   readonly historySection = signal<'profile' | 'competitors' | 'league'>('profile');
   readonly historyOpened = signal(false);
@@ -59,12 +60,6 @@ export class App implements OnInit {
         eyebrow: 'COMPLETED-SEASON EVIDENCE',
         title: this.store.state()?.league?.name || 'Historical patterns',
         copy: 'Explore past manager choices, auction spending and category results.',
-      };
-    if (section === 'live')
-      return {
-        eyebrow: '2027 · LIVE SEASON',
-        title: 'My season',
-        copy: 'Follow earned category results, investigate available players and compare a roster change.',
       };
     if (section === 'connection' && this.store.state()?.selection)
       return {
@@ -98,10 +93,16 @@ export class App implements OnInit {
   openWorkspace(workspace: Workspace) {
     if (workspace === 'draft') this.openDraft(this.draftMode());
     else if (workspace === 'history') this.openEvidence();
-    else {
-      this.section.set('live');
-      this.seasonPage()?.openOverall();
-    }
+    else this.openSeason({ tab: 'today' });
+  }
+  openSeason(entry: SeasonEntry) {
+    this.seasonEntry.set(entry);
+    this.section.set('live');
+  }
+  closeMore(menu: HTMLDetailsElement) {
+    if (!menu.open) return;
+    menu.open = false;
+    menu.querySelector('summary')?.focus();
   }
   openConnection() {
     if (this.store.state()?.selection) {

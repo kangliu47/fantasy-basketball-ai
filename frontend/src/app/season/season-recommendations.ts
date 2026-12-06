@@ -408,6 +408,15 @@ export class SeasonRecommendations {
     });
   }
 
+  readonly rosterReview = viewChild<ElementRef<HTMLDetailsElement>>('rosterReview');
+
+  openRosterReview() {
+    const details = this.rosterReview()?.nativeElement;
+    if (!details) return;
+    details.open = true;
+    details.querySelector('summary')?.focus();
+  }
+
   inspect(id: string, list?: FitList, trigger?: HTMLElement) {
     if (!this.detailOpen()) this.returnFocus = trigger ?? null;
     this.selectedList.set(

@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { HelpTip } from '../core/help-tip';
 import { SeasonCategoryFocus } from './season-category-focus';
+import { isAvailable } from './season-today-evidence';
 import {
   CandidateFit,
   FitCoordinate,
@@ -44,6 +45,12 @@ export class SeasonAlternatives {
   readonly players = computed(
     () => new Map((this.view().capture?.players ?? []).map((p) => [p.id, p])),
   );
+  readonly incomingOptions = computed(() => {
+    const selected = new Set(this.selectedIds());
+    return (this.view().capture?.players ?? [])
+      .filter((player) => isAvailable(player) && !selected.has(player.id))
+      .sort((first, second) => first.name.localeCompare(second.name));
+  });
   readonly replacementOptions = computed(() => {
     const ranked = this.overview()?.overview.roster;
     return (
@@ -88,6 +95,18 @@ export class SeasonAlternatives {
   }
   coordinate(row: CandidateFit | null, category: string) {
     return row?.coordinates.find((c) => c.category === category);
+  }
+  tradeoff(row: CandidateFit, gain: boolean) {
+    let strongest: FitCoordinate | undefined;
+    for (const coordinate of row.coordinates) {
+      const value = coordinate.weighted ?? 0;
+      if (gain ? value > (strongest?.weighted ?? 0) : value < (strongest?.weighted ?? 0))
+        strongest = coordinate;
+    }
+    const category = this.view().capture?.categories.find(
+      ({ code }) => code === strongest?.category,
+    );
+    return category ? `${category.code} ${this.delta(strongest, category)}` : null;
   }
   delta(row: FitCoordinate | undefined, c: SeasonCategory) {
     return c.numerator

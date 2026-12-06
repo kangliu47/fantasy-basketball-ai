@@ -1,0 +1,127 @@
+<p class="today-date">{{ dateLabel() }} · {{ teamName() }}</p>
+<section class="today-action" aria-labelledby="today-action-title">
+  <div class="waiver-event">
+    @if (scheduled(); as next) {
+      <strong>Next known waiver processing</strong>
+      <time [attr.datetime]="next.waiver_clear_at">{{ easternTime(next.waiver_clear_at!) }}</time>
+      <small>{{ next.name }} · Claim cutoff unverified</small>
+    } @else {
+      <strong>Next waiver processing unavailable</strong>
+      <small>{{
+        poolCurrent()
+          ? 'No future processing time in the saved pool.'
+          : 'Check league data for current timing.'
+      }}</small>
+    }
+  </div>
+  @if (pickup(); as lead) {
+    <h2 id="today-action-title">Review {{ lead.player.name }}</h2>
+    <p>
+      {{
+        lead.pickup.signal === 'became_available'
+          ? 'Newly available at the league check.'
+          : lead.pickup.signal === 'cleared_waivers'
+            ? 'Cleared waivers at the league check.'
+            : lead.pickup.news?.headline || 'New research signal in the saved pool.'
+      }}
+      @if (lead.pickup.helpful; as fit) {
+        Recent team fit favors {{ fit.category }}.
+      }
+      @if (lead.pickup.harmful; as tradeoff) {
+        Weaker fit in {{ tradeoff.category }}.
+      }
+    </p>
+    <button mat-flat-button type="button" (click)="reviewPlayer.emit(lead.player.id)">
+      Review {{ lead.player.availability === 'waiver' ? 'waiver' : 'pickup' }}
+    </button>
+  } @else if (rosterCurrent() && exceptions().length) {
+    <h2 id="today-action-title">Review roster status</h2>
+    <p>
+      {{ exceptions()[0].name }} · {{ statusLabel(exceptions()[0]) }} at the saved roster check.
+    </p>
+    <button mat-flat-button type="button" (click)="reviewPlayer.emit(exceptions()[0].id)">
+      Review player
+    </button>
+  } @else if (checking()) {
+    <h2 id="today-action-title">Checking saved pickup evidence</h2>
+    <p role="status">Saved standings and roster evidence are available below.</p>
+  } @else if (quiet()) {
+    <h2 id="today-action-title">Nothing urgent in checked sources</h2>
+    <p>No pickup signals or roster status exceptions surfaced in the checks shown here.</p>
+  } @else if (!poolCurrent()) {
+    <h2 id="today-action-title">Review saved evidence</h2>
+    <p>
+      {{
+        failed()
+          ? 'A data check needs attention. Current ownership and waiver timing are unverified.'
+          : 'A fresh league check is needed for actionable pickup signals.'
+      }}
+    </p>
+    <button mat-stroked-button type="button" (click)="showData.emit()">Data & connection</button>
+  } @else {
+    <h2 id="today-action-title">No verified pickup lead to review</h2>
+    <p>
+      {{
+        matchingBrief()
+          ? 'The checked evidence supports no priority action. See Waivers for research coverage.'
+          : 'A comparable same-day pickup check is unavailable.'
+      }}
+    </p>
+    <button mat-stroked-button type="button" (click)="showWaivers.emit()">Browse waivers</button>
+  }
+</section>
+<section class="roster-check" aria-labelledby="today-roster">
+  <div class="heading-line">
+    <h2 id="today-roster">Roster check</h2>
+    <button mat-button type="button" (click)="showRoster.emit()">My roster</button>
+  </div>
+  @if (exceptions().length) {
+    <ul>
+      @for (player of exceptions().slice(0, 3); track player.id) {
+        <li>
+          <button class="player-link" type="button" (click)="reviewPlayer.emit(player.id)">
+            {{ player.name }}
+          </button>
+          · {{ statusLabel(player) }} at the saved check
+        </li>
+      }
+      @if (exceptions().length > 3) {
+        <li>{{ exceptions().length - 3 }} more in My roster</li>
+      }
+    </ul>
+  } @else {
+    <p>
+      {{
+        statusComplete()
+          ? 'No status exceptions in the saved roster check.'
+          : 'Roster status coverage is incomplete. Exceptions are unverified.'
+      }}
+    </p>
+  }
+  @if (exceptions().length && !statusComplete()) {
+    <p>Some roster statuses were not captured.</p>
+  }
+  <p class="source">
+    Today’s lineup, IR slots and positional games-cap pace aren’t captured.
+    <a [href]="espnUrl()" target="_blank" rel="noopener noreferrer">Open league on ESPN</a>
+  </p>
+</section>
+<section class="category-check" aria-labelledby="today-categories">
+  <div class="heading-line">
+    <h2 id="today-categories">Category gaps &amp; leads</h2>
+    <button mat-button type="button" (click)="showStandings.emit()">League standings</button>
+  </div>
+  @if (gaps().length) {
+    <dl>
+      @for (row of gaps(); track row.label) {
+        <div>
+          <dt>{{ row.label }}</dt>
+          <dd>{{ row.text }}</dd>
+        </div>
+      }
+    </dl>
+  } @else {
+    <p>None of the summary categories are available in the saved standings.</p>
+  }
+  <p class="source">Credited totals at the saved league check. Opponent totals can change.</p>
+</section>

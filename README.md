@@ -6,16 +6,13 @@ movement, completed NBA lines for My team and up to three pickup leads. The
 first qualifying sync after 9 a.m. New York time saves the brief locally.
 [Try the morning brief](docs/in-season-mcp.md#morning-brief).
 
-**My season** opens on available players ordered by recent ESPN roster-share
-movement. Switch to **Team fit**, set category focus beside current league gaps,
-or open a player to review dated news and compare a roster change. Use the global
-**Data & connection** button for sync, source dates, team settings and recovery.
-League ownership is checked before injury research; confirmed pickups leave the
-available list. [My season design](docs/ux-design-brief-2026-11-14.md) ·
-[Sync contract](docs/data-sync-design.md).
+**Today** opens the live-season workspace with saved roster status, credited
+category gaps and one pickup lead when its evidence is current. **Waivers** opens
+on Trending and keeps Team fit, player research and the existing add/drop
+comparison available. Open **More → Data & connection** to sync, view sources
+or choose My team. [Today design and evidence gaps](docs/today-ux-audit-2026-12-06.md).
 
-**Injury opportunities (November 7, 2026):** My season →
-Injury opportunities. Check public sources, inspect attributed news and possible
+**Injury opportunities (November 7, 2026):** More → Injury opportunities. Check public sources, inspect attributed news and possible
 role changes, then compare or watch a candidate in your league. Runs as ordinary
 Python with no model calls. Roster-share history starts with collection; source
 coverage and failures are explicit. See [delivery and limits](docs/qa/2026-11-07-injury-opportunities-delivery.md).

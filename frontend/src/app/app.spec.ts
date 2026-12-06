@@ -201,9 +201,9 @@ describe('League workspace', () => {
       .componentInstance as DraftWorkspace;
     draft.targetForm.controls.note.setValue('Still comparing two draft targets');
     draft.targetForm.markAsDirty();
-    button('My season').click();
+    (fixture.nativeElement.querySelector('.brand-home') as HTMLButtonElement).click();
     await settle();
-    expect(fixture.nativeElement.querySelector('h1').textContent).toContain('My season');
+    expect(fixture.nativeElement.querySelector('h1').textContent).toContain('Today');
     expect(fixture.nativeElement.querySelector('app-draft-workspace').hidden).toBe(true);
     http
       .expectOne((request) => request.url === '/api/season')
@@ -226,9 +226,9 @@ describe('League workspace', () => {
     await settle();
     expect(fixture.nativeElement.textContent).toContain('No saved live-season observation yet');
     expect(
-      fixture.nativeElement.querySelector('nav[aria-label="Main workspaces"] [aria-current="page"]')
+      fixture.nativeElement.querySelector('nav[aria-label="Daily decisions"] [aria-current="page"]')
         .textContent,
-    ).toContain('My season');
+    ).toContain('Today');
     http.expectNone('/api/archive/managers');
     http.expectNone('/api/archive/catalog');
     button('Draft').click();
@@ -265,7 +265,7 @@ describe('League workspace', () => {
       fixture.nativeElement.querySelector('nav[aria-label="Auction prep"] [aria-current="page"]')
         .textContent,
     ).toContain('Auction companion');
-    button('My season').click();
+    (fixture.nativeElement.querySelector('.brand-home') as HTMLButtonElement).click();
     await settle();
     button('Draft').click();
     await settle();

@@ -90,7 +90,7 @@ select {
   gap: 12px;
   margin: 16px 0;
 }
-.comparison-cards strong {
+.comparison-cards > article > strong {
   display: block;
   font-size: 22px;
   margin: 8px 0;
@@ -167,4 +167,10 @@ td small {
   h2 {
     font-size: 19px;
   }
+}
+
+summary {
+  cursor: pointer;
+  color: var(--showcase-green-strong);
+  margin-block: 9px;
 }

@@ -1,17 +1,98 @@
 <section class="season-page" aria-label="Live season">
-  <nav class="season-actions" aria-label="My season actions" #journeyNav tabindex="-1">
-    @if (tab() !== 'outlook' || injuryMode()) {
-      <button mat-button type="button" (click)="openOverall()">← Back to available players</button>
-    }
-    @if (tab() !== 'watchlist' && hasCapture()) {
-      <button mat-stroked-button type="button" (click)="openTab('watchlist')">
-        Watchlist
-        @if (view()?.watches?.length) {
-          ({{ view()?.watches?.length }})
-        }
+  <div class="daily-navigation">
+    <nav aria-label="Daily decisions">
+      <button
+        mat-button
+        type="button"
+        [attr.aria-current]="activeNav() === 'today' ? 'page' : null"
+        (click)="openTab('today')"
+      >
+        Today
       </button>
-    }
-  </nav>
+      <button
+        mat-button
+        type="button"
+        [attr.aria-current]="activeNav() === 'roster' ? 'page' : null"
+        (click)="openTab('roster')"
+      >
+        My roster
+      </button>
+      <button
+        mat-button
+        type="button"
+        [attr.aria-current]="activeNav() === 'outlook' ? 'page' : null"
+        (click)="openOverall()"
+      >
+        Waivers
+      </button>
+      <button
+        mat-button
+        type="button"
+        aria-label="Compare moves"
+        [attr.aria-current]="activeNav() === 'compare' ? 'page' : null"
+        (click)="openCompare()"
+      >
+        Compare<span class="desktop-nav-label"> moves</span>
+      </button>
+      <button
+        #searchToggle
+        mat-button
+        type="button"
+        class="search-toggle"
+        aria-controls="season-player-search"
+        [attr.aria-expanded]="searchExpanded()"
+        (click)="togglePlayerSearch()"
+      >
+        Search
+      </button>
+    </nav>
+    <form
+      id="season-player-search"
+      class="season-player-search"
+      role="search"
+      [class.search-expanded]="searchExpanded()"
+      (submit)="$event.preventDefault(); submitPlayerSearch()"
+    >
+      <input
+        #searchField
+        type="search"
+        maxlength="80"
+        placeholder="Search players"
+        aria-label="Search players"
+        [value]="playerSearch()"
+        (input)="playerSearch.set(searchField.value)"
+        (keydown.escape)="searchExpanded() && togglePlayerSearch()"
+      />
+      <button mat-stroked-button type="submit">Search</button>
+    </form>
+  </div>
+  @if (
+    tab() === 'player' || (tab() === 'compare' && compareFromPlayer()) || tab() === 'landscape'
+  ) {
+    <button mat-button type="button" class="daily-back" (click)="returnFromDetail()">
+      ← Back to
+      {{
+        tab() === 'compare'
+          ? 'player evidence'
+          : tab() === 'landscape'
+            ? landscapeOrigin() === 'today'
+              ? 'Today'
+              : 'Waivers'
+            : playerOrigin() === 'today'
+              ? 'Today'
+              : playerOrigin() === 'roster'
+                ? 'My roster'
+                : 'search'
+      }}
+    </button>
+  } @else if (
+    tab() === 'watchlist' || tab() === 'settings' || (injuryMode() && tab() === 'outlook')
+  ) {
+    <button mat-button type="button" class="daily-back" (click)="openOverall()">
+      ← Back to Waivers
+    </button>
+  }
+  <h1 class="daily-heading" #journeyNav tabindex="-1">{{ dailyHeading() }}</h1>
   @if (loading() && !view()) {
     <div class="loading" role="status">
       <mat-spinner diameter="22" /> Loading saved live-season evidence…
@@ -33,18 +114,32 @@
     }
     @if (tab() !== 'settings' && hasCapture()) {
       <div class="evidence-line">
-        <span
-          >{{ selectedTeam()?.name || 'Choose your team' }} · League checked
-          {{ freshness(capture()?.captured_at) }}</span
+        <span>
+          @if (tab() !== 'today' || !selectedTeam()) {
+            {{ selectedTeam()?.name || 'Choose your team' }} ·
+          }
+          League saved
+          <time [attr.datetime]="state.capture!.captured_at">{{
+            easternTime(state.capture!.captured_at)
+          }}</time> </span
         ><span
-          >{{ isConnected() ? 'ESPN connected' : 'Saved evidence · offline' }}
+          >{{ state.connection === 'connected' ? 'ESPN connected' : 'Saved evidence · offline' }}
+          @if (!state.capture!.pool_complete) {
+            · Partial player-pool coverage
+          }
           <app-help-tip
             label="Saved evidence and pool coverage"
             text="League standings and ownership come from the dated saved observation. ESPN may return only part of the available-player pool; returned player count is not proof that every free agent was collected. Rankable players also need complete statistics in the selected source. Rankings cover returned players only. Open Data & connection for source dates or use Sync data to update."
         /></span>
       </div>
     }
-    @if (hasCapture() && tab() !== 'settings' && ownershipStale() && !capture()?.pool_error) {
+    @if (
+      hasCapture() &&
+      tab() !== 'settings' &&
+      tab() !== 'today' &&
+      ownershipStale() &&
+      !capture()?.pool_error
+    ) {
       <div class="notice stale-notice" role="status">
         <span>Saved player ownership needs a recheck before acting.</span>
         <button mat-button type="button" (click)="sync.open()">Check data</button>
@@ -256,6 +351,188 @@
         }
       </ng-template>
 
+      @if (tab() === 'today') {
+        @if (selectedTeam(); as team) {
+          <app-season-today
+            [view]="state"
+            [roster]="ownRoster()"
+            [memberCount]="team.roster.length"
+            [teamName]="team.name"
+            [poolCurrent]="poolCurrent()"
+            [rosterCurrent]="rosterCurrent()"
+            [failed]="checkFailed()"
+            [checking]="checkingBrief()"
+            [brief]="brief()"
+            [now]="clock()"
+            [espnUrl]="espnUrl()"
+            (reviewPlayer)="openDailyPlayer($event, 'today')"
+            (showRoster)="openTab('roster')"
+            (showWaivers)="openOverall()"
+            (showStandings)="openStandings('today')"
+            (showData)="sync.open()"
+          />
+        } @else {
+          <section class="surface choose-team">
+            <h2>Choose My team</h2>
+            <p>Choose the team you manage to see its current category gaps and roster status.</p>
+            <button mat-flat-button type="button" (click)="sync.open()">Open team settings</button>
+          </section>
+        }
+      }
+      @if (tab() === 'roster') {
+        <section class="surface daily-detail" aria-label="Saved roster">
+          @if (selectedTeam(); as team) {
+            <h2>{{ team.name }}</h2>
+            <p>
+              Saved roster membership · {{ ownRoster().length }} of {{ team.roster.length }} player
+              records
+            </p>
+            <ng-container
+              [ngTemplateOutlet]="dailyPlayers"
+              [ngTemplateOutletContext]="{ players: ownRoster(), origin: 'roster' }"
+            />
+            @if (!ownRoster().length) {
+              <p>No saved player details for this roster.</p>
+            }
+            <p>
+              Starting, bench and IR slots and positional games-cap pace aren’t captured.
+              <a [href]="espnUrl()" target="_blank" rel="noopener noreferrer"
+                >Open league on ESPN</a
+              >
+            </p>
+            <details>
+              <summary>Roster fit research</summary>
+              <button mat-button type="button" (click)="openRosterFit()">
+                Review roster fit in Waivers
+              </button>
+            </details>
+          } @else {
+            <h2>Choose My team</h2>
+            <button mat-flat-button type="button" (click)="sync.open()">Open team settings</button>
+          }
+        </section>
+      }
+      @if (tab() === 'search') {
+        <section class="surface daily-detail" aria-label="Search results">
+          @if (!submittedSearch()) {
+            <p>Search by name to find a player in the saved league data.</p>
+          } @else if (dailySearchMatches().length) {
+            <p>
+              {{ dailySearchMatches().length }} matches for “{{ submittedSearch() }}” in the saved
+              data.
+            </p>
+            <ng-container
+              [ngTemplateOutlet]="dailyPlayers"
+              [ngTemplateOutletContext]="{ players: dailySearchMatches(), origin: 'search' }"
+            />
+          } @else {
+            <p>No players matched “{{ submittedSearch() }}” in the saved data.</p>
+          }
+        </section>
+      }
+      @if (tab() === 'player') {
+        <section class="surface daily-detail" aria-label="Saved player evidence">
+          @if (dailyPlayer(); as player) {
+            <p>
+              {{ player.positions.join(' / ') || 'Positions not captured' }} ·
+              {{ playerAvailability(player) }} · {{ statusLabel(player) }}
+            </p>
+            @if (dailyPlayerWaiverTime(); as processing) {
+              <p>
+                <strong>Waiver processing</strong> ·
+                <time [attr.datetime]="processing">{{ easternTime(processing) }}</time
+                >. Confirm the claim cutoff and eligibility in ESPN.
+              </p>
+            } @else if (player.availability === 'waiver') {
+              <p>Current waiver processing and claim cutoff are unverified.</p>
+            }
+            @if (dailyPlayerPickup(); as pickup) {
+              @if (pickup.news; as news) {
+                <h2>Why review this player?</h2>
+                <p>
+                  {{ news.headline }} · {{ news.attribution }} ·
+                  {{ easternTime(news.published_at) }}
+                </p>
+              }
+              @if (pickup.role; as role) {
+                @if (
+                  role.report_at &&
+                  role.before_minutes !== null &&
+                  role.after_minutes !== null &&
+                  role.before_games &&
+                  role.after_games
+                ) {
+                  <p>
+                    <strong>Observed minutes per game</strong> · {{ format(role.after_minutes) }} in
+                    {{ role.after_games }} games after the {{ easternTime(role.report_at) }} report,
+                    {{ format(role.before_minutes) }} in {{ role.before_games }} games before.
+                    Future minutes remain uncertain.
+                  </p>
+                }
+              }
+              <p>
+                <strong>Team fit</strong> · {{ pickup.games_in_fit_sample ?? 'Unknown' }} games in
+                the recent sample.
+                @if (pickup.helpful; as fit) {
+                  Favors {{ fit.category }}.
+                }
+                @if (pickup.harmful; as cost) {
+                  Review the {{ cost.category }} trade-off.
+                }
+              </p>
+              @if (brief()?.brief?.fit_start && brief()?.brief?.fit_end) {
+                <p class="daily-meta">
+                  Observed sample · {{ brief()!.brief!.fit_start }} through
+                  {{ brief()!.brief!.fit_end }}
+                </p>
+              }
+            }
+            @if (allAvailablePlayers().includes(player)) {
+              <p>Completed FAAB offers and bid guidance are unavailable here.</p>
+              @if (poolCurrent() && selectedTeam()) {
+                <button mat-flat-button type="button" (click)="openCompareFromPlayer(false)">
+                  Compare with keeping roster
+                </button>
+              }
+              <button mat-button type="button" (click)="openTarget(player.id)">
+                Open waiver research
+              </button>
+            } @else if (ownRoster().includes(player)) {
+              <button mat-flat-button type="button" (click)="openCompareFromPlayer(true)">
+                Compare a waiver replacement
+              </button>
+            }
+            <details class="player-sources" (toggle)="loadDailyPlayerSources($event)">
+              <summary>Saved news and player context</summary>
+              @if (dailyPlayerSources()) {
+                <app-season-player-research
+                  [leagueId]="leagueId()"
+                  [player]="player"
+                  [active]="active()"
+                  [wholeTeamContext]="true"
+                />
+              }
+            </details>
+          } @else {
+            <p>This player is no longer covered by the saved league data.</p>
+          }
+        </section>
+      }
+      <ng-template #dailyPlayers let-players="players" let-origin="origin">
+        <ul class="daily-player-list">
+          @for (player of players; track player.id) {
+            <li>
+              <button mat-button type="button" (click)="openDailyPlayer(player.id, origin)">
+                {{ player.name }}
+              </button>
+              <span
+                >{{ player.positions.join(' / ') || 'Positions not captured' }} ·
+                {{ origin === 'roster' ? statusLabel(player) : playerAvailability(player) }}</span
+              >
+            </li>
+          }
+        </ul>
+      </ng-template>
       @if (!selectedTeam() && tab() === 'outlook') {
         <section class="surface choose-team">
           <h2>Choose your team</h2>
@@ -624,7 +901,7 @@
       <app-season-recommendations
         [view]="state"
         [leagueId]="leagueId()"
-        [active]="active()"
+        [active]="active() && !['today', 'roster', 'search', 'player'].includes(tab())"
         [screen]="
           tab() === 'outlook' && !injuryMode()
             ? 'targets'
@@ -646,7 +923,7 @@
         (basisChanged)="basis.set($event)"
         (daysChanged)="windowDays.set($event)"
         (targetToggled)="toggleCandidate($event)"
-        (compareRequested)="openTab('compare')"
+        (compareRequested)="openCompare()"
         (targetsRequested)="openOverall()"
         (horizonChanged)="comparisonHorizon.set($event)"
         (playerChosen)="chooseOverallPlayer($event)"
@@ -682,12 +959,10 @@
           (focusChanged)="focusCategories.set($event)"
         >
           <div class="category-links">
-            <button mat-button type="button" (click)="openTab('landscape')">
+            <button mat-button type="button" (click)="openStandings('outlook')">
               League standings
             </button>
-            <button mat-button type="button" (click)="injuryMode.set(true)">
-              Injury opportunities
-            </button>
+            <button mat-button type="button" (click)="openInjuries()">Injury opportunities</button>
           </div>
         </app-season-category-focus>
         <div investigation>

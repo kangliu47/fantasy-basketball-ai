@@ -1,7 +1,10 @@
 <section aria-label="Compare moves">
   <header>
     <h2>Compare with my roster</h2>
-    <p>Each target replaces the same roster player separately.</p>
+    <p>
+      Compare saved stats for an available player and a possible roster replacement. Each
+      alternative is compared separately.
+    </p>
     @if (overview(); as context) {
       <p>
         {{
@@ -22,9 +25,20 @@
         }
       </p>
     }
+    <p>League Player Rater unavailable. Team fit uses the saved category context.</p>
   </header>
   <article class="surface">
+    <p><strong>Keep roster</strong> · Zero change</p>
     <div class="controls">
+      <label
+        >Available player to compare
+        <select [ngModel]="''" (ngModelChange)="$event && targetToggled.emit($event)">
+          <option value="">Choose from saved waivers and free agents</option>
+          @for (player of incomingOptions(); track player.id) {
+            <option [value]="player.id">{{ player.name }}</option>
+          }
+        </select>
+      </label>
       <label
         >Possible replacement<select
           [ngModel]="dropId()"
@@ -38,39 +52,6 @@
           }
         </select></label
       >
-      <label
-        >Difference shown<select
-          [ngModel]="horizon()"
-          (ngModelChange)="horizonChanged.emit($event)"
-        >
-          <option value="per_game">Per played game</option>
-          <option value="seven_day">Seven-day manual scenario</option>
-        </select></label
-      >
-      @if (horizon() === 'seven_day') {
-        <label
-          >Incoming credited starts<select
-            [ngModel]="addedStarts()"
-            (ngModelChange)="addedChanged.emit($event)"
-          >
-            <option [ngValue]="null">Choose starts</option>
-            @for (n of starts; track n) {
-              <option [ngValue]="n">{{ n }}</option>
-            }
-          </select></label
-        >
-        <label
-          >Outgoing credited starts<select
-            [ngModel]="removedStarts()"
-            (ngModelChange)="removedChanged.emit($event)"
-          >
-            <option [ngValue]="null">Choose starts</option>
-            @for (n of starts; track n) {
-              <option [ngValue]="n">{{ n }}</option>
-            }
-          </select></label
-        >
-      }
       <button mat-stroked-button type="button" (click)="targetsRequested.emit()">
         Add another target
       </button>
@@ -82,6 +63,44 @@
           : 'Manual next-seven-day scenario. Apply the same incoming/outgoing credited-start assumptions to each alternative. If these observed rates continue; not a forecast.'
       }}
     </p>
+    <details [open]="horizon() === 'seven_day'">
+      <summary>Scenario options</summary>
+      <div class="controls">
+        <label
+          >Difference shown<select
+            [ngModel]="horizon()"
+            (ngModelChange)="horizonChanged.emit($event)"
+          >
+            <option value="per_game">Per played game</option>
+            <option value="seven_day">Seven-day manual scenario</option>
+          </select></label
+        >
+        @if (horizon() === 'seven_day') {
+          <label
+            >Incoming credited starts<select
+              [ngModel]="addedStarts()"
+              (ngModelChange)="addedChanged.emit($event)"
+            >
+              <option [ngValue]="null">Choose starts</option>
+              @for (n of starts; track n) {
+                <option [ngValue]="n">{{ n }}</option>
+              }
+            </select></label
+          >
+          <label
+            >Outgoing credited starts<select
+              [ngModel]="removedStarts()"
+              (ngModelChange)="removedChanged.emit($event)"
+            >
+              <option [ngValue]="null">Choose starts</option>
+              @for (n of starts; track n) {
+                <option [ngValue]="n">{{ n }}</option>
+              }
+            </select></label
+          >
+        }
+      </div>
+    </details>
     <div class="selected-targets">
       @for (id of selectedIds(); track id) {
         <button
@@ -135,6 +154,14 @@
               horizon() === 'per_game' ? 'per-game difference' : 'manual seven-day scenario'
             }}</small
           >
+          @if (p.row; as row) {
+            @if (tradeoff(row, true); as gain) {
+              <p><strong class="tradeoff-label">Gain</strong> · {{ gain }}</p>
+            }
+            @if (tradeoff(row, false); as cost) {
+              <p><strong class="tradeoff-label">Cost</strong> · {{ cost }}</p>
+            }
+          }
           <p>
             {{
               !p.row
@@ -177,55 +204,58 @@
             : 'Saved projection baseline'
         }}
       </p>
-      <div class="table-scroll">
-        <table aria-label="Alternative stat differences">
-          <thead>
-            <tr>
-              <th>Category</th>
-              <th>Keep {{ name(dropId()) }}</th>
-              @for (p of selected(); track p.id) {
-                <th>
-                  {{ name(p.id) }}<small>Δ versus {{ name(dropId()) }}</small>
-                </th>
-              }
-            </tr>
-          </thead>
-          <tbody>
-            @for (c of view().capture?.categories ?? []; track c.code) {
-              <tr [class.focused]="focus().includes(c.code)">
-                <th>{{ c.code }}</th>
-                <td>{{ native(data.fit.removed, c) }}</td>
+      <details>
+        <summary>Full category differences &amp; pickup rules</summary>
+        <div class="table-scroll">
+          <table aria-label="Alternative stat differences">
+            <thead>
+              <tr>
+                <th>Category</th>
+                <th>Keep {{ name(dropId()) }}</th>
                 @for (p of selected(); track p.id) {
-                  @let coord = coordinate(p.row, c.code);
-                  <td
-                    [class.loss]="(coord?.weighted ?? 0) < 0"
-                    [class.gain]="(coord?.weighted ?? 0) > 0"
-                  >
-                    {{ delta(coord, c) }}<small>Add {{ native(p.row?.added, c) }}</small>
-                  </td>
+                  <th>
+                    {{ name(p.id) }}<small>Δ versus {{ name(dropId()) }}</small>
+                  </th>
                 }
               </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-      <p>
-        Shooting differences show makes / attempts, not percentage-point changes. Each column is an
-        independent alternative; never sum them as a package.
-      </p>
-      @if (view().capture?.waiver; as rules) {
+            </thead>
+            <tbody>
+              @for (c of view().capture?.categories ?? []; track c.code) {
+                <tr [class.focused]="focus().includes(c.code)">
+                  <th>{{ c.code }}</th>
+                  <td>{{ native(data.fit.removed, c) }}</td>
+                  @for (p of selected(); track p.id) {
+                    @let coord = coordinate(p.row, c.code);
+                    <td
+                      [class.loss]="(coord?.weighted ?? 0) < 0"
+                      [class.gain]="(coord?.weighted ?? 0) > 0"
+                    >
+                      {{ delta(coord, c) }}<small>Add {{ native(p.row?.added, c) }}</small>
+                    </td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
         <p>
-          @if (rules.faab === true) {
-            Remaining FAAB {{ faab() == null ? 'unknown' : '$' + number(faab()) }} ·
-          }
-          Acquisition limit
-          {{
-            rules.acquisition_limit == null || rules.acquisition_limit < 0
-              ? 'unknown'
-              : number(rules.acquisition_limit)
-          }}
+          Shooting differences show makes / attempts, not percentage-point changes. Each column is
+          an independent alternative; never sum them as a package.
         </p>
-      }
+        @if (view().capture?.waiver; as rules) {
+          <p>
+            @if (rules.faab === true) {
+              Remaining FAAB {{ faab() == null ? 'unknown' : '$' + number(faab()) }} ·
+            }
+            Acquisition limit
+            {{
+              rules.acquisition_limit == null || rules.acquisition_limit < 0
+                ? 'unknown'
+                : number(rules.acquisition_limit)
+            }}
+          </p>
+        }
+      </details>
       <p class="notice">
         Earned stats stay intact. Future roto points, claim clearance, usable starts and lineup
         feasibility remain unverified.

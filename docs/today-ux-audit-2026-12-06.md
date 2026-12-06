@@ -1,8 +1,24 @@
 # Today UX audit · December 6, 2026
 
-**Interactive review using synthetic data.** The Today flow is awaiting explicit UX approval before production work. No provider reads, league changes, or trade-worktree dependencies are needed to review it.
+## December 6, 2026 · Angular verification
 
-## What makes ESPN easier to return to
+The production build and 194 Angular tests passed. The build reports an
+initial bundle above its warning budget. Chrome 158 rendered the compiled app
+with a loopback synthetic API at 1440px and 390px. The checks covered keyboard
+search and focus, waiver detail and compare/back, collapsed evidence, standings,
+Trending, and incomplete, stale, disconnected, quiet and setup states. Fixture
+traffic was confined to loopback GET requests. A separate allowlisted GET-only
+smoke against the existing local service returned saved season data and rendered
+Today. Its private rows were excluded from screenshots and commit contents.
+[Remaining parity work in priority order](implementation-plan.md#today-first-live-season--december-6-2026).
+
+## December 6, 2026 · Implementation approval
+
+Kang authorized Bob to approve the design on his behalf. Bob approved the action-first flow in preview commit `7ed388a` after reviewing its desktop and mobile captures, browser checks and ESPN evidence audit. The approved style baseline is `fantasy-analytics-v1`.
+
+Implement Today, My roster, Waivers with Trending first, player search, the existing waiver comparison and a direct route to standings. Keep specialist workflows in More or disclosures. Compress the mobile header and place Data & connection in More. Use verified saved evidence, clearly label waiver processing separately from any claim cutoff, and link to ESPN for uncaptured lineup, IR and games-cap information. The synthetic examples of completed bids, Player Rater and a two-sided trade illustrate future parity. This approval covers the isolated Angular branch and verification with safe fixtures.
+
+## Starting point at `199f5d5`
 
 My season opens on available players ordered by ESPN roster-share movement. That works when the question is who is trending. When the question is what needs attention today, the screen starts with market ordering and a research list. Roster fit is below the list in a disclosure. Player search is inside a filter disclosure scoped to that list. The comparison flow is reached from selected players, and the app puts standings and injury opportunities beside category focus. The manager must work out which tool answers the question before they can make a decision. The November Trending-first workflow remains useful once the manager chooses to browse waivers. [Angular shell](../frontend/src/app/app.html) · [My season](../frontend/src/app/season/season-page.html) · [Player and roster research](../frontend/src/app/season/season-recommendations.html) · [November approval](ux-design-brief-2026-11-14.md)
 

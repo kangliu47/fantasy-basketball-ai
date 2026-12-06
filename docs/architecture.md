@@ -1,5 +1,21 @@
 # Architecture and learning guide
 
+## Today-first season workspace — December 6, 2026
+
+Angular starts a configured live season on Today. It composes the existing
+saved `/api/season` view with a bounded read of the morning brief for the
+configured league and selected team. It offers one existing pickup signal only
+when its league, season, team, observation and pool timestamp match the current
+view and the pool is still fresh. Roster status uses the roster check timestamp.
+Category gaps are formatted from credited standings and the original tie rules.
+
+The daily navigation keeps search, saved roster, Trending-first Waivers and
+waiver comparison reachable. The comparison still calls the existing
+one-replacement endpoint with its evidence signature and explicit start
+assumptions. Today does not trigger collection. Data & connection owns refreshes
+and settings. Player details link to the established ESPN league URL for lineup,
+IR and games-cap checks. [Approved flow and evidence boundary](today-ux-audit-2026-12-06.md).
+
 ## Morning brief — November 21, 2026
 
 `DataSyncService` publishes a dated brief after the existing ownership-first

@@ -1,39 +1,57 @@
-<header class="topbar">
-  <div class="brand">Fantasy Basketball</div>
-  <div class="header-actions">
-    <div class="local-label"><span></span>Local · ESPN read-only</div>
-    <app-data-sync [seasonSettings]="seasonPage()?.settingsTemplate() ?? null" />
-  </div>
+<header class="topbar" [class.daily-shell]="!!store.state()?.selection">
+  @if (store.state()?.selection) {
+    <button
+      type="button"
+      class="brand brand-home"
+      aria-label="Fantasy Basketball home"
+      (click)="openWorkspace('live')"
+    >
+      Fantasy Basketball
+    </button>
+    <div class="header-actions">
+      <span class="local-label"><span></span>Local · ESPN read-only</span>
+      <details #more class="more-menu" (keydown.escape)="closeMore(more)">
+        <summary>More</summary>
+        <div class="more-links">
+          <h2>Research</h2>
+          <button
+            mat-button
+            type="button"
+            (click)="closeMore(more); openSeason({ tab: 'outlook', injuries: true })"
+          >
+            Injury opportunities
+          </button>
+          <button
+            mat-button
+            type="button"
+            (click)="closeMore(more); openSeason({ tab: 'watchlist' })"
+          >
+            Watchlist
+          </button>
+          <h2>Workspaces</h2>
+          <button mat-button type="button" (click)="closeMore(more); openWorkspace('draft')">
+            Draft
+          </button>
+          <button mat-button type="button" (click)="closeMore(more); openWorkspace('history')">
+            History
+          </button>
+          <button mat-button type="button" (click)="closeMore(more); openConnection()">
+            Data &amp; connection
+          </button>
+        </div>
+      </details>
+    </div>
+  } @else {
+    <div class="brand">Fantasy Basketball</div>
+  }
+  <app-data-sync
+    [showTrigger]="!store.state()?.selection"
+    [seasonSettings]="seasonPage()?.settingsTemplate() ?? null"
+  />
 </header>
-<main>
+<main [class.daily-main]="activeSection() === 'live'">
   @if (store.state(); as state) {
     @if (state.selection) {
-      <nav class="workspace-nav primary-nav" aria-label="Main workspaces">
-        <button
-          mat-button
-          [class.nav-active]="activeWorkspace() === 'live'"
-          [attr.aria-current]="activeWorkspace() === 'live' ? 'page' : null"
-          (click)="openWorkspace('live')"
-        >
-          My season
-        </button>
-        <button
-          mat-button
-          [class.nav-active]="activeWorkspace() === 'draft'"
-          [attr.aria-current]="activeWorkspace() === 'draft' ? 'page' : null"
-          (click)="openWorkspace('draft')"
-        >
-          Draft
-        </button>
-        <button
-          mat-button
-          [class.nav-active]="activeWorkspace() === 'history'"
-          [attr.aria-current]="activeWorkspace() === 'history' ? 'page' : null"
-          (click)="openWorkspace('history')"
-        >
-          History
-        </button>
-      </nav>
       @if (showingDraft()) {
         <nav class="workspace-nav secondary-nav" aria-label="Auction prep">
           <button
@@ -83,28 +101,30 @@
         </nav>
       }
     }
-    <section class="intro" [class.compact-intro]="showingDraft() || activeSection() === 'live'">
-      <div>
-        @if (!showingDraft() && activeSection() !== 'live') {
-          <p class="eyebrow">{{ introduction().eyebrow }}</p>
-        }
-        <h1>
-          {{
-            showingDraft()
-              ? activeSection() === 'auction'
-                ? 'Find your next opportunity'
-                : 'Prepare'
-              : introduction().title
-          }}
-        </h1>
-        @if (state.league && !showingEvidence() && !showingDraft() && activeSection() !== 'live') {
-          <p class="league-context">{{ state.league.name }}</p>
-        }
-        @if (!showingDraft() && activeSection() !== 'live') {
-          <p class="intro-copy">{{ introduction().copy }}</p>
-        }
-      </div>
-    </section>
+    @if (activeSection() !== 'live') {
+      <section class="intro" [class.compact-intro]="showingDraft()">
+        <div>
+          @if (!showingDraft()) {
+            <p class="eyebrow">{{ introduction().eyebrow }}</p>
+          }
+          <h1>
+            {{
+              showingDraft()
+                ? activeSection() === 'auction'
+                  ? 'Find your next opportunity'
+                  : 'Prepare'
+                : introduction().title
+            }}
+          </h1>
+          @if (state.league && !showingEvidence() && !showingDraft()) {
+            <p class="league-context">{{ state.league.name }}</p>
+          }
+          @if (!showingDraft()) {
+            <p class="intro-copy">{{ introduction().copy }}</p>
+          }
+        </div>
+      </section>
+    }
     @if (store.error()) {
       <div class="notice error" role="alert">
         {{ store.error() }} <button mat-button (click)="store.load()">Retry</button>
@@ -173,6 +193,7 @@
             #seasonPage
             [leagueId]="state.selection.league_id"
             [active]="activeSection() === 'live'"
+            [entry]="seasonEntry()"
             (connectRequested)="openConnection()"
           />
         </div>
