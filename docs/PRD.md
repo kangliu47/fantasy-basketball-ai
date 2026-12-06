@@ -144,6 +144,15 @@
 
 ## Amendment history — newest first
 
+## 94. Named live-season trades and add/drop — requested 2026-12-06
+
+Expose a read-only season MCP comparison for a named 1-for-1 or 2-for-2 and
+one optional add/drop. Include both teams' eight-category deltas, credited
+shooting volume, category gaps, saved source dates and explicit start
+assumptions. Report unverified cap, pace and ESPN Player Rater evidence.
+Use named review prompts and the existing waiver rankings for discovery.
+[Scenario decision contract](roto-trade-waiver-scenarios.md).
+
 ## 93. Codex-first morning brief — approved 2026-11-21
 
 The user approved building the daily recap for their configured team. Lead with

@@ -1,5 +1,13 @@
 # Implementation plan
 
+## Named roto scenarios through MCP — December 6, 2026
+
+Compare 1-for-1 and 2-for-2 offers, standalone add/drop and a stacked move
+using saved season evidence and user-supplied starts. Verify both teams' eight
+categories, volume-weighted shooting, ownership, dated coverage and nulls
+through synthetic saved reads and the season MCP. Use the existing category
+rankings for finding waiver names. [Scope and tests](roto-trade-waiver-scenarios.md).
+
 ## Codex morning brief — November 21, 2026
 
 Publish one local brief from the first qualifying morning sync. Verify credited

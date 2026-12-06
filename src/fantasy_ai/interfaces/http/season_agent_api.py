@@ -7,7 +7,7 @@ from fantasy_ai.application.season.agent_models import AgentResult, failure
 from fantasy_ai.application.season.agent_reports import SeasonAgentReports
 from fantasy_ai.application.season.morning_brief_models import MorningBriefResult
 from fantasy_ai.application.season.service import SeasonService
-from fantasy_ai.interfaces.season_agent_schemas import OutlookRequest, RankRequest
+from fantasy_ai.interfaces.season_agent_schemas import MoveRequest, OutlookRequest, RankRequest
 
 
 def create_season_agent_router(service: SeasonService) -> APIRouter:
@@ -60,6 +60,22 @@ def create_season_agent_router(service: SeasonService) -> APIRouter:
             data.include_unranked,
             data.limit,
             data.cursor,
+        )
+
+    @router.get("/moves", response_model=AgentResult)
+    async def moves(raw: Request, request: str = Query(max_length=12000)) -> AgentResult:
+        if not valid_query(raw):
+            return failure("INVALID_ARGUMENT", "Unknown or repeated request arguments.")
+        try:
+            data = MoveRequest.model_validate_json(request)
+        except ValidationError:
+            return failure("INVALID_ARGUMENT", "Check the context, rate source and named starts.")
+        return await reports.compare_moves(
+            data.context.domain(),
+            data.basis,
+            data.days,
+            data.trade.domain() if data.trade else None,
+            data.add_drop.domain() if data.add_drop else None,
         )
 
     return router

@@ -1,5 +1,15 @@
 # Architecture and learning guide
 
+## Named roto scenarios — December 6, 2026
+
+The season MCP resolves named trades and add/drop moves through a bounded
+loopback GET. The application checks the active league, selected team, saved
+ownership and rate signature. The domain compares explicit future starts
+against each team's credited totals, with makes and attempts for shooting.
+A stacked move shares one keep branch and assigns each player one role. The
+running backend retains the shared database lock and existing evidence.
+[Decision contract](roto-trade-waiver-scenarios.md).
+
 ## Morning brief — November 21, 2026
 
 `DataSyncService` publishes a dated brief after the existing ownership-first

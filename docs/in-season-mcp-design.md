@@ -1,5 +1,8 @@
 # In-season analytics through MCP
 
+The shipped scope now includes [named trade and add/drop scenarios](roto-trade-waiver-scenarios.md).
+The catalog below records the original design and its first delivery.
+
 **Design date:** October 25, 2026
 **Status:** First implementation slice delivered locally: saved outlook and
 overall/category player rankings. See [setup and boundaries](in-season-mcp.md)

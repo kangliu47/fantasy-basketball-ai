@@ -321,6 +321,7 @@ def test_registered_mcp_discovery_roundtrip_and_closed_inputs(
                 "get_morning_brief",
                 "get_in_season_outlook",
                 "rank_in_season_players",
+                "compare_in_season_moves",
             }
             assert all(t.annotations and t.annotations.readOnlyHint for t in tools)
             brief = await client.call_tool("get_morning_brief")
@@ -557,6 +558,7 @@ def test_fresh_stdio_process_discovers_in_season_tools() -> None:
                     "season": {
                         "command": sys.executable,
                         "args": ["-m", "fantasy_ai.interfaces.mcp.season_server"],
+                        "env": {"PYTHONPATH": str(Path(__file__).resolve().parents[2] / "src")},
                     }
                 }
             }
@@ -565,6 +567,7 @@ def test_fresh_stdio_process_discovers_in_season_tools() -> None:
                 "get_morning_brief",
                 "get_in_season_outlook",
                 "rank_in_season_players",
+                "compare_in_season_moves",
             }
 
     asyncio.run(run())
