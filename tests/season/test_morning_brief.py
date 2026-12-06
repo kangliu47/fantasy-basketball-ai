@@ -108,6 +108,9 @@ def test_saved_history_keeps_latest_game_logs_across_batches_and_scopes_league(
     assert saved[1] == replace(same_time, recent_games=())
     assert saved[2] == before
     assert saved[3] == replace(older, recent_games=())
+    daily = repository.load(selection, history="daily").captures
+    assert daily == (saved[0], saved[2], saved[3])
+    assert repository.load(selection, history="latest").captures == (saved[0],)
 
 
 def test_brief_distinguishes_credited_movement_game_lines_and_ownership() -> None:

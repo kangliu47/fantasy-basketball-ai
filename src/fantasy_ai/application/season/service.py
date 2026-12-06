@@ -183,9 +183,11 @@ class SeasonService:
         self.sync: DataSyncService | None = None
         self.morning_briefs: MorningBriefs | None = None
 
-    async def view(self, selection: LeagueSelection) -> SeasonView:
+    async def view(self, selection: LeagueSelection, *, include_trend: bool = True) -> SeasonView:
         # Intentionally no credential reads: all GETs remain usable after restart.
-        saved = await asyncio.to_thread(self.repository.load, selection)
+        saved = await asyncio.to_thread(
+            self.repository.load, selection, history="daily" if include_trend else "latest"
+        )
         rates = await asyncio.to_thread(self.projections.read, selection.season)
         capture = saved.captures[0] if saved.captures else None
         if capture:
@@ -198,8 +200,9 @@ class SeasonService:
             )
         rows = standings(capture, saved.preferences.team_id) if capture else ()
         days: dict[date, SeasonCapture] = {}
-        for observation in reversed(saved.captures):
-            days[observation.captured_at.astimezone(ZONE).date()] = observation
+        if include_trend:
+            for observation in reversed(saved.captures):
+                days[observation.captured_at.astimezone(ZONE).date()] = observation
         trend = tuple(
             SeasonTrend(
                 day, item.captured_at, point_total(standings(item, saved.preferences.team_id))
@@ -406,7 +409,7 @@ class SeasonService:
     ) -> tuple[SeasonCapture, FitEvidence]:
         if basis not in {"recent", "projection"} or days not in {7, 15, 30}:
             raise WorkspaceError("Choose recent/projection rates and a 7, 15 or 30 day window.")
-        saved = await asyncio.to_thread(self.repository.load, selection)
+        saved = await asyncio.to_thread(self.repository.load, selection, history="latest")
         raw = saved.captures[0] if saved.captures else None
         if raw is None or view.capture is None or raw.id != view.capture.id:
             raise OperationBusy("League evidence changed. Reload before ranking players.")
@@ -426,7 +429,7 @@ class SeasonService:
         days: int = 7,
         focus_categories: tuple[str, ...] = (),
     ) -> SeasonPlayerFitView:
-        view = await self.view(selection)
+        view = await self.view(selection, include_trend=False)
         if view.signature != signature or view.operation.status == "running":
             raise OperationBusy("Evidence changed or is refreshing. Reload before ranking players.")
         if strategy not in EMPHASIS:
@@ -464,7 +467,7 @@ class SeasonService:
         focus_categories: tuple[str, ...] = (),
         horizon: FitHorizon = "seven_day",
     ) -> SeasonRecommendationView:
-        view = await self.view(selection)
+        view = await self.view(selection, include_trend=False)
         if signature != view.signature or view.operation.status == "running":
             raise OperationBusy("Evidence changed or is refreshing. Reload before ranking moves.")
         if strategy not in EMPHASIS or not 0 <= added_starts <= 7 or not 0 <= removed_starts <= 7:
@@ -536,7 +539,7 @@ class SeasonService:
         removed_starts: int,
         signature: str,
     ) -> SeasonComparison:
-        view = await self.view(selection)
+        view = await self.view(selection, include_trend=False)
         if view.signature != signature:
             raise OperationBusy(
                 "League evidence or assumptions changed. Reload before comparing this move."
@@ -738,8 +741,8 @@ class SeasonService:
     ) -> SeasonResearchView:
         if days not in {7, 15, 30} or basis not in {"recent", "projection"}:
             raise WorkspaceError("Choose recent/projection research and a 7, 15 or 30 day window.")
-        view = await self.view(selection)
-        saved = await asyncio.to_thread(self.repository.load, selection)
+        view = await self.view(selection, include_trend=False)
+        saved = await asyncio.to_thread(self.repository.load, selection, history="latest")
         capture = saved.captures[0] if saved.captures else None
         if not capture or not view.capture or capture.id != view.capture.id:
             raise OperationBusy("League evidence changed. Reload before researching players.")

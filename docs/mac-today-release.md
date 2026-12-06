@@ -27,3 +27,12 @@ to identify league, season, team, capped slot, date, credited games and a maximu
 the same units. Future pace additionally needs an explicit horizon and defensible
 usage assumptions. Today and My roster keep the ESPN fallback until that evidence
 can be verified through the existing connection.
+
+## Keep daily reads bounded
+
+The first Mac cutover was rolled back when overlapping Compare requests exceeded
+the production response gate. The trend now loads only the latest observation
+from each New York calendar date, with the same newest-first tie rule and history
+bound. Compare, ranking, research, evidence rechecks and sync status use the
+latest saved capture. The repository still offers the complete bounded history to
+callers that need it. It writes no schema or data changes for these reads.

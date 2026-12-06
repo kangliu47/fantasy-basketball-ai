@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from datetime import date, datetime
 from threading import Event
-from typing import Protocol
+from typing import Literal, Protocol
 
 from fantasy_ai.application.models import LeagueSelection, SessionCredentials
 from fantasy_ai.application.season.morning_brief_models import MorningBrief
@@ -12,6 +12,8 @@ from fantasy_ai.domain.season.models import (
     SeasonWatch,
 )
 from fantasy_ai.domain.season.research import PlayerGameHistory
+
+CaptureHistory = Literal["all", "daily", "latest"]
 
 
 @dataclass(frozen=True)
@@ -50,7 +52,9 @@ class SeasonRecentReader(Protocol):
 
 
 class SeasonRepository(Protocol):
-    def load(self, selection: LeagueSelection) -> SavedSeason: ...
+    def load(
+        self, selection: LeagueSelection, *, history: CaptureHistory = "all"
+    ) -> SavedSeason: ...
     def save_capture(self, capture: SeasonCapture) -> None: ...
     def save_preferences(
         self, selection: LeagueSelection, prefs: SeasonPreferences, expected_revision: int

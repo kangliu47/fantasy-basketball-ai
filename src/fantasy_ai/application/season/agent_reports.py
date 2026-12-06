@@ -161,7 +161,7 @@ class SeasonAgentReports:
         self, selection: LeagueSelection, signature: str, *, require_idle: bool
     ) -> None:
         self.selection(selection.league_id, selection.season)
-        current = await self.service.view(selection)
+        current = await self.service.view(selection, include_trend=False)
         self.selection(selection.league_id, selection.season)
         if current.signature != signature or (
             require_idle and current.operation.status == "running"
@@ -178,7 +178,7 @@ class SeasonAgentReports:
     ) -> AgentResult:
         try:
             selection = self.selection(context.league_id, context.season)
-            view = await self.service.view(selection)
+            view = await self.service.view(selection, include_trend=False)
             if view.signature != context.signature or view.preferences.team_id != context.team_id:
                 raise ReportError("CONTEXT_CHANGED", "The selected team or evidence changed.")
             if view.operation.status == "running":

@@ -100,7 +100,7 @@ class DataSyncService:
             key: SyncSource(key, label) for key, label in SOURCE_LABELS.items()
         }
         if selected:
-            saved = await asyncio.to_thread(self.season.repository.load, selected)
+            saved = await asyncio.to_thread(self.season.repository.load, selected, history="latest")
             if saved.captures:
                 capture = saved.captures[0]
                 league_id = capture.id

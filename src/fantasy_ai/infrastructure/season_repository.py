@@ -2,12 +2,13 @@
 
 from datetime import date, datetime
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 
 from pydantic import TypeAdapter
 
 from fantasy_ai.application.models import LeagueSelection, OperationBusy
 from fantasy_ai.application.season.morning_brief_models import MorningBrief
-from fantasy_ai.application.season.ports import SavedSeason
+from fantasy_ai.application.season.ports import CaptureHistory, SavedSeason
 from fantasy_ai.domain.season.models import SeasonCapture, SeasonPreferences, SeasonWatch
 from fantasy_ai.infrastructure.duckdb_repository import DuckDBWorkspaceRepository
 
@@ -16,26 +17,32 @@ PREFERENCES = TypeAdapter(SeasonPreferences)
 WATCH = TypeAdapter(SeasonWatch)
 BRIEF = TypeAdapter(MorningBrief)
 HISTORY_BATCH_SIZE = 32
+LEAGUE_ZONE = ZoneInfo("America/New_York")
 
 
 class DuckDBSeasonRepository:
     def __init__(self, workspace: DuckDBWorkspaceRepository) -> None:
         self.workspace = workspace
 
-    def load(self, selection: LeagueSelection) -> SavedSeason:
+    def load(self, selection: LeagueSelection, *, history: CaptureHistory = "all") -> SavedSeason:
         params = [selection.league_id, selection.season]
         with self.workspace.connection() as db:
-            # Rank only the keys. Sorting a window of full JSON documents can exhaust
-            # DuckDB memory as the season grows, even when old game logs are discarded.
-            keys = [
-                row[0]
-                for row in db.execute(
-                    "SELECT observation_id FROM season_observations "
-                    "WHERE league_id=? AND season=? "
-                    "ORDER BY captured_at DESC, observation_id DESC LIMIT 2000",
-                    params,
-                ).fetchall()
-            ]
+            # Sort metadata before fetching JSON. A trend uses the latest capture on
+            # each league date, while rankings and scenarios need just the latest.
+            observations = db.execute(
+                "SELECT observation_id, captured_at FROM season_observations "
+                "WHERE league_id=? AND season=? "
+                "ORDER BY captured_at DESC, observation_id DESC LIMIT ?",
+                [*params, 1 if history == "latest" else 2000],
+            ).fetchall()
+            keys = []
+            dates = set()
+            for key, captured_at in observations:
+                league_date = captured_at.astimezone(LEAGUE_ZONE).date()
+                if history == "daily" and league_date in dates:
+                    continue
+                keys.append(key)
+                dates.add(league_date)
             captures: list[SeasonCapture] = []
             for start in range(0, len(keys), HISTORY_BATCH_SIZE):
                 batch = keys[start : start + HISTORY_BATCH_SIZE]
