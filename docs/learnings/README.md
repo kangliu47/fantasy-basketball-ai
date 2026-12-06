@@ -1,5 +1,15 @@
 # Project learning journal
 
+## Preserve the date and slot behind roto usage — December 6, 2026
+
+User decision: review roster checks and waiver comparison in the compiled local
+app. Assistant finding: the current roster observation can identify a player's
+team, eligible positions and injury designation. A dated assignment needs its
+own source date and slot. Season-long roto usage additionally needs games the
+league credited and a verified maximum at that same slot. Preserve those inputs
+before estimating remaining games or pace.
+[Source audit and evidence contract](../today-roster-evidence-contract.md).
+
 ## Sort observation keys before reading history payloads — December 5, 2026
 
 Assistant finding: the live-season query could exhaust DuckDB memory as saved

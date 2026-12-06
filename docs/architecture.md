@@ -1,5 +1,15 @@
 # Architecture and learning guide
 
+## Today roster evidence and Mac review — December 6, 2026
+
+Today and My roster present saved player status and eligibility separately from
+dated lineup assignments and season-long roto usage by capped slot. The ESPN
+reader and saved observation still supply membership, eligible positions and
+status. They do not supply dated assignments, credited games, caps or the inputs
+for usage pace. The separate Mac review bundle serves the production Angular
+files and synthetic GET responses over loopback. It has no backend or provider
+connection. [Evidence contract and demo](today-roster-evidence-contract.md).
+
 ## Today-first season workspace — December 6, 2026
 
 Angular starts a configured live season on Today. It composes the existing
