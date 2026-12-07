@@ -188,7 +188,7 @@
           }
           <app-help-tip
             label="Automatic check cadence"
-            text="While open and connected, the daily 9 AM New York check and initialized 30-minute injury checks use the same coordinator, refreshing ownership before research. Disabled means manual Sync data only. The app cannot collect while closed or asleep."
+            text="While the app is running, the Mac is awake, and ESPN is connected, the chart checks standings from 5:45 to 9 AM New York time. The 9 AM full sync and injury checks still run separately. Disabled means manual Sync data only."
           />
           <div class="source-line">
             <span
@@ -681,7 +681,7 @@
                   <strong>Daily scored position</strong
                   ><app-help-tip
                     label="Daily trend and collection gaps"
-                    text="Each point is a saved scored observation, labeled by collection date. Lines break at missing dates or unavailable category points. Changes across gaps are not daily game stats."
+                    text="New points are the first verified ESPN standings read from 5:45 to 9 AM New York time. Older points used the latest saved read for each date. Gaps mean no usable point, not zero. These are samples of posted league standings, not daily game stats."
                   />
                 </div>
                 @if (recentTrend().length) {

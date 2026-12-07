@@ -110,9 +110,10 @@ def build_services(root: Path | None = None) -> ApplicationServices:
         draft,
         DuckDBPlayerInformationRepository(repository),
     )
+    season_reader = ESPNSeasonReader(recent=ESPNRecentGamesReader())
     season = SeasonService(
         DuckDBSeasonRepository(repository),
-        ESPNSeasonReader(recent=ESPNRecentGamesReader()),
+        season_reader,
         SavedSeasonProjections(draft.repository, DuckDBPlayerInformationRepository(repository)),
         workspace,
         SeasonPlayerNews(
@@ -120,6 +121,7 @@ def build_services(root: Path | None = None) -> ApplicationServices:
             DuckDBPlayerInformationRepository(repository),
             ESPNPlayerInformationReader(),
         ),
+        standings_reader=season_reader,
     )
     season.injuries = InjuryService(
         DuckDBInjuryRepository(repository),

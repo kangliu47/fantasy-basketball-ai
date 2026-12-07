@@ -8,7 +8,6 @@ from hashlib import sha256
 from threading import Event
 from typing import TYPE_CHECKING, Literal
 from uuid import uuid4
-from zoneinfo import ZoneInfo
 
 from fantasy_ai.application.models import (
     LeagueSelection,
@@ -17,11 +16,18 @@ from fantasy_ai.application.models import (
     SessionExpired,
     WorkspaceError,
 )
+from fantasy_ai.application.season.daily_standings import (
+    ZONE,
+    point_total,
+    verified_standings,
+    window,
+)
 from fantasy_ai.application.season.player_news import SeasonPlayerNews
 from fantasy_ai.application.season.ports import (
     SeasonProjectionReader,
     SeasonReader,
     SeasonRepository,
+    SeasonStandingsReader,
 )
 from fantasy_ai.application.workspace import WorkspaceService
 from fantasy_ai.domain.season.fit_evidence import FitEvidence, select_fit_rates
@@ -58,7 +64,6 @@ if TYPE_CHECKING:
     from fantasy_ai.application.season.injuries import InjuryService
     from fantasy_ai.application.season.morning_brief import MorningBriefs
 
-ZONE = ZoneInfo("America/New_York")
 ACTIVE_SEASON = 2027
 FORECAST_MESSAGE = (
     "Season endpoints and future roto-point gains need verified league-wide schedules, "
@@ -139,12 +144,6 @@ class SeasonResearchView:
     message: str
 
 
-def point_total(rows: tuple[SeasonStanding, ...]) -> float | None:
-    if not rows or any(row.points is None or row.reconciled is False for row in rows):
-        return None
-    return sum(row.points for row in rows if row.points is not None)
-
-
 def morning_cutoff(now: datetime) -> datetime:
     return now.astimezone(ZONE).replace(hour=9, minute=0, second=0, microsecond=0)
 
@@ -164,6 +163,8 @@ class SeasonService:
         projections: SeasonProjectionReader,
         workspace: WorkspaceService,
         news: SeasonPlayerNews | None = None,
+        *,
+        standings_reader: SeasonStandingsReader | None = None,
     ) -> None:
         self.repository, self.reader, self.projections, self.workspace = (
             repository,
@@ -179,6 +180,9 @@ class SeasonService:
         self._read_cancelled = Event()
         self._lock = asyncio.Lock()
         self.news = news
+        self.standings_reader = standings_reader
+        self._daily_prepared: LeagueSelection | None = None
+        self._daily_finished: tuple[LeagueSelection, date] | None = None
         self.injuries: InjuryService | None = None
         self.sync: DataSyncService | None = None
         self.morning_briefs: MorningBriefs | None = None
@@ -199,21 +203,35 @@ class SeasonService:
                 ),
             )
         rows = standings(capture, saved.preferences.team_id) if capture else ()
-        days: dict[date, SeasonCapture] = {}
+        days: dict[date, SeasonTrend] = {}
         if include_trend:
             for observation in reversed(saved.captures):
-                days[observation.captured_at.astimezone(ZONE).date()] = observation
-        trend = tuple(
-            SeasonTrend(
-                day, item.captured_at, point_total(standings(item, saved.preferences.team_id))
-            )
-            for day, item in sorted(days.items())
-        )
+                day = observation.captured_at.astimezone(ZONE).date()
+                if saved.daily_first_date is None or day < saved.daily_first_date:
+                    days[day] = SeasonTrend(
+                        day,
+                        observation.captured_at,
+                        point_total(standings(observation, saved.preferences.team_id)),
+                    )
+            for snapshot in saved.daily_standings:
+                team = next(
+                    (team for team in snapshot.teams if team.team_id == saved.preferences.team_id),
+                    None,
+                )
+                days[snapshot.date] = SeasonTrend(
+                    snapshot.date,
+                    snapshot.captured_at,
+                    point_total(team.categories) if team else None,
+                )
+        trend = tuple(days[day] for day in sorted(days))
         missed: list[date] = []
-        if days:
+        start = min(days, default=saved.daily_first_date)
+        if start is not None:
             local_now = datetime.now(UTC).astimezone(ZONE)
-            cursor = min(days)
-            end = local_now.date() if local_now.hour >= 9 else local_now.date() - timedelta(days=1)
+            end = local_now.date()
+            if local_now < morning_cutoff(local_now):
+                end -= timedelta(days=1)
+            cursor = min(start, saved.daily_first_date) if saved.daily_first_date else start
             while cursor <= end:
                 if cursor not in days:
                     missed.append(cursor)
@@ -796,9 +814,64 @@ class SeasonService:
             else "Saved Hashtag per-game estimates; ESPN refresh does not update projections.",
         )
 
+    async def _tick_standings(self, now: datetime) -> None:
+        selected = self.workspace.selection
+        reader = self.standings_reader
+        if selected is None or reader is None:
+            return
+        selection = LeagueSelection(selected.league_id, ACTIVE_SEASON)
+        start, end = window(now)
+        today = (selection, start.date())
+        if today == self._daily_finished:
+            return
+        active = start <= now < end
+        if not active and self._daily_prepared == selection:
+            return
+        # Use the existing memory-only session, never the browser or credential files.
+        connected = active and self.workspace.connection in {"connected", "saved"}
+        if connected:
+            self.workspace._ensure_idle()
+        session = await asyncio.to_thread(self.workspace.credentials.load) if connected else None
+        claimed = await asyncio.to_thread(
+            self.repository.claim_daily, selection, now, connected=session is not None
+        )
+        self._daily_prepared = selection
+        if not claimed or session is None:
+            return
+        # Validate the session and claim the shared operation guard without a yield.
+        if (
+            await asyncio.to_thread(self.workspace.credentials.load) is not session
+            or selected != self.workspace.selection
+        ):
+            return
+        self.workspace._ensure_idle()
+        self.workspace.collection_running = True
+        try:
+            capture = await asyncio.to_thread(reader.read_standings, selection, session)
+            daily = verified_standings(capture)
+            if (
+                daily is None
+                or daily.date != start.date()
+                or (capture.league_id, capture.season) != (selection.league_id, selection.season)
+                or selected != self.workspace.selection
+                or await asyncio.to_thread(self.workspace.credentials.load) is not session
+            ):
+                return
+            await asyncio.to_thread(self.repository.save_daily, selection, daily)
+            self._daily_finished = today
+        except SessionExpired:
+            if await asyncio.to_thread(self.workspace.credentials.load) is session:
+                self.workspace.connection = "expired"
+        finally:
+            self.workspace.collection_running = False
+
     async def tick(self, now: datetime | None = None) -> None:
+        now = now or datetime.now(UTC)
+        # The lightweight chart sample cannot block independent full-refresh policy.
+        with suppress(WorkspaceError):
+            await self._tick_standings(now)
         if self.sync:
-            await self.sync.tick(now or datetime.now(UTC))
+            await self.sync.tick(now)
             return
         selection = self.workspace.selection
         if selection and self.injuries:

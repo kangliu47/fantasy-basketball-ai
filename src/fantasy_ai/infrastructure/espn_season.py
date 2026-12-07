@@ -68,21 +68,16 @@ def map_pool_player(entry: JsonObject, league_id: int, season: int) -> SeasonPla
     )
 
 
-def map_capture(
+def _standing_capture(
     selection: LeagueSelection,
     settings: JsonObject,
     teams_payload: JsonObject,
-    roster_payload: JsonObject,
-    pool: tuple[SeasonPlayer, ...],
-    complete: bool,
-    pool_at: datetime | None,
-    pool_error: str | None = None,
+    extra: tuple[JsonObject, ...] = (),
 ) -> SeasonCapture:
     cfg = _object(settings.get("settings"))
     scoring = _object(cfg.get("scoringSettings"))
     raw_teams = _objects(teams_payload.get("teams"))
-    raw_rosters = _objects(roster_payload.get("teams"))
-    if not raw_teams or not raw_rosters:
+    if not raw_teams:
         raise ValueError("The current league population is empty")
     messages: list[str] = []
     declared = integer(cfg.get("size"))
@@ -91,9 +86,9 @@ def map_capture(
         messages.append(
             "Current team-count coverage is unverified; derived standings are withheld."
         )
-    periods = {
-        integer(p.get("scoringPeriodId")) for p in (settings, teams_payload, roster_payload)
-    } - {None}
+    periods = {integer(p.get("scoringPeriodId")) for p in (settings, teams_payload, *extra)} - {
+        None
+    }
     if len(periods) > 1:
         raise ValueError("Scoring periods changed during collection")
     categories: list[Category] = []
@@ -119,6 +114,53 @@ def map_capture(
         )
     if len({c.code for c in categories}) != len(categories):
         raise ValueError("Duplicate categories")
+    teams = tuple(
+        SeasonTeam(
+            team_id(selection.league_id, selection.season, raw.get("id")),
+            _text(raw.get("name"), "Team")[:150],
+            stats(raw.get("valuesByStat")),
+            stats(raw.get("pointsByStat")),
+            (),
+        )
+        for raw in raw_teams
+    )
+    if len({team.id for team in teams}) != len(teams):
+        raise ValueError("Duplicate teams")
+    return SeasonCapture(
+        str(uuid4()),
+        selection.league_id,
+        selection.season,
+        _text(cfg.get("name"), "My league")[:150],
+        datetime.now(UTC),
+        next(iter(periods)) if periods else None,
+        _text(scoring.get("scoringType")) or None,
+        tuple(categories),
+        teams,
+        (),
+        SeasonWaiver(),
+        False,
+        None,
+        tuple(messages),
+    )
+
+
+def map_capture(
+    selection: LeagueSelection,
+    settings: JsonObject,
+    teams_payload: JsonObject,
+    roster_payload: JsonObject,
+    pool: tuple[SeasonPlayer, ...],
+    complete: bool,
+    pool_at: datetime | None,
+    pool_error: str | None = None,
+) -> SeasonCapture:
+    base = _standing_capture(selection, settings, teams_payload, (roster_payload,))
+    cfg = _object(settings.get("settings"))
+    raw_teams = dict(
+        zip((team.id for team in base.teams), _objects(teams_payload.get("teams")), strict=True)
+    )
+    raw_rosters = _objects(roster_payload.get("teams"))
+    messages = list(base.messages)
     acquisition = _object(cfg.get("acquisitionSettings"))
     faab = acquisition.get("isUsingAcquisitionBudget")
     faab = faab if type(faab) is bool else None
@@ -136,8 +178,9 @@ def map_capture(
     }
     result_teams: list[SeasonTeam] = []
     roster_players: dict[str, SeasonPlayer] = {}
-    for raw in raw_teams:
-        tid = team_id(selection.league_id, selection.season, raw.get("id"))
+    for team in base.teams:
+        tid = team.id
+        raw = raw_teams[tid]
         if tid not in roster_by_team:
             raise ValueError("Missing team roster")
         roster = _object(roster_by_team[tid].get("roster"))
@@ -156,16 +199,7 @@ def map_capture(
         remaining = (
             budget - spent if budget is not None and spent is not None and spent <= budget else None
         )
-        result_teams.append(
-            SeasonTeam(
-                tid,
-                _text(raw.get("name"), "Team")[:150],
-                stats(raw.get("valuesByStat")),
-                stats(raw.get("pointsByStat")),
-                tuple(ids),
-                remaining,
-            )
-        )
+        result_teams.append(replace(team, roster=tuple(ids), faab_remaining=remaining))
     if len({t.id for t in result_teams}) != len(result_teams) or set(roster_by_team) != {
         t.id for t in result_teams
     }:
@@ -185,21 +219,14 @@ def map_capture(
             "Available-player pool coverage is partial or unverified; "
             "this is not a best-available ranking."
         )
-    return SeasonCapture(
-        str(uuid4()),
-        selection.league_id,
-        selection.season,
-        _text(cfg.get("name"), "My league")[:150],
-        datetime.now(UTC),
-        next(iter(periods)) if periods else None,
-        _text(scoring.get("scoringType")) or None,
-        tuple(categories),
-        tuple(result_teams),
-        tuple(players.values()),
-        waiver,
-        complete,
-        pool_at,
-        tuple(dict.fromkeys(messages)),
+    return replace(
+        base,
+        teams=tuple(result_teams),
+        players=tuple(players.values()),
+        waiver=waiver,
+        pool_complete=complete,
+        pool_captured_at=pool_at,
+        messages=tuple(dict.fromkeys(messages)),
         pool_error=pool_error,
     )
 
@@ -212,6 +239,26 @@ class ESPNSeasonReader:
     ) -> None:
         self.transport = transport
         self.recent = recent
+
+    def read_standings(
+        self, selection: LeagueSelection, credentials: SessionCredentials
+    ) -> SeasonCapture:
+        """Fetch just settings and credited team totals through the connected session."""
+        config = ESPNLeagueGateway._config(selection, credentials)
+        try:
+            with ESPNClient(config, transport=self.transport) as client:
+                settings, teams = (
+                    cast(JsonObject, redact_credentials(client.get_view(view), config))
+                    for view in (ESPNView.SETTINGS, ESPNView.TEAMS)
+                )
+                period = integer(teams.get("scoringPeriodId"))
+                if period is None or period != integer(settings.get("scoringPeriodId")):
+                    raise ValueError("Current standings scoring period could not be verified")
+                return _standing_capture(selection, settings, teams)
+        except ESPNAuthenticationError:
+            raise SessionExpired("Connect ESPN again to read this season's league.") from None
+        except (ESPNError, ValueError, TypeError, KeyError):
+            raise WorkspaceError("The morning standings read could not be verified.") from None
 
     def read(
         self,

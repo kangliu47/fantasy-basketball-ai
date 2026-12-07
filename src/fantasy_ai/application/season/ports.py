@@ -4,6 +4,7 @@ from threading import Event
 from typing import Literal, Protocol
 
 from fantasy_ai.application.models import LeagueSelection, SessionCredentials
+from fantasy_ai.application.season.daily_standings import DailyStandings
 from fantasy_ai.application.season.morning_brief_models import MorningBrief
 from fantasy_ai.domain.season.models import (
     SeasonCapture,
@@ -23,6 +24,8 @@ class SavedSeason:
     watches: tuple[SeasonWatch, ...] = ()
     watch_revision: int = 0
     last_attempt_at: datetime | None = None
+    daily_first_date: date | None = None
+    daily_standings: tuple[DailyStandings, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -41,6 +44,12 @@ class SeasonReader(Protocol):
     ) -> SeasonCapture: ...
 
 
+class SeasonStandingsReader(Protocol):
+    def read_standings(
+        self, selection: LeagueSelection, credentials: SessionCredentials
+    ) -> SeasonCapture: ...
+
+
 class SeasonProjectionReader(Protocol):
     def read(self, season: int) -> SeasonRates | None: ...
 
@@ -56,6 +65,10 @@ class SeasonRepository(Protocol):
         self, selection: LeagueSelection, *, history: CaptureHistory = "all"
     ) -> SavedSeason: ...
     def save_capture(self, capture: SeasonCapture) -> None: ...
+    def claim_daily(
+        self, selection: LeagueSelection, now: datetime, *, connected: bool
+    ) -> bool: ...
+    def save_daily(self, selection: LeagueSelection, daily: DailyStandings) -> None: ...
     def save_preferences(
         self, selection: LeagueSelection, prefs: SeasonPreferences, expected_revision: int
     ) -> None: ...

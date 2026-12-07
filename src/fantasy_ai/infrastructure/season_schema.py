@@ -32,3 +32,17 @@ CREATE TABLE IF NOT EXISTS injury_reviews (
     PRIMARY KEY (league_id, season, team_id, revision)
 );
 """
+
+# Additive, lazily installed extension. Version 11 readers can still use the original tables.
+DAILY_STANDINGS_SCHEMA = """
+CREATE TABLE IF NOT EXISTS season_daily_state (
+    league_id BIGINT NOT NULL, season INTEGER NOT NULL,
+    first_date DATE NOT NULL, last_attempt_at TIMESTAMPTZ,
+    PRIMARY KEY (league_id, season)
+);
+CREATE TABLE IF NOT EXISTS season_daily_standings (
+    league_id BIGINT NOT NULL, season INTEGER NOT NULL,
+    snapshot_date DATE NOT NULL, document VARCHAR NOT NULL,
+    PRIMARY KEY (league_id, season, snapshot_date)
+);
+"""

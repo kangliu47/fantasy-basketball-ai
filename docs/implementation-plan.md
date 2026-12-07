@@ -1,5 +1,12 @@
 # Implementation plan
 
+## Morning standings snapshots — December 7, 2026
+
+Verify the 5:45–9 a.m. Eastern chart-only collection window, no duplicates on
+restart, original history preserved, and no fabricated data on missed mornings.
+Pilot on the local Mac and check coverage after one week.
+[Decision contract](daily-standings-contract.md).
+
 ## Named roto scenarios through MCP — December 6, 2026
 
 Compare 1-for-1 and 2-for-2 offers, standalone add/drop and a stacked move

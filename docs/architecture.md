@@ -1,5 +1,12 @@
 # Architecture and learning guide
 
+## Morning standings snapshots — December 7, 2026
+
+An independent ESPN settings/team read uses the existing memory-only session.
+Compact date-keyed snapshots share the workspace database lock. The existing
+trend reads those snapshots without replaying later live captures.
+[Decision contract](daily-standings-contract.md).
+
 ## Named roto scenarios — December 6, 2026
 
 The season MCP resolves named trades and add/drop moves through a bounded

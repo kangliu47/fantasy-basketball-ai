@@ -1,23 +1,25 @@
 """Append-only live documents serialized by the existing workspace connection lock."""
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from uuid import uuid4
-from zoneinfo import ZoneInfo
 
+from duckdb import DuckDBPyConnection
 from pydantic import TypeAdapter
 
 from fantasy_ai.application.models import LeagueSelection, OperationBusy
+from fantasy_ai.application.season.daily_standings import RETRY, ZONE, DailyStandings, window
 from fantasy_ai.application.season.morning_brief_models import MorningBrief
 from fantasy_ai.application.season.ports import CaptureHistory, SavedSeason
 from fantasy_ai.domain.season.models import SeasonCapture, SeasonPreferences, SeasonWatch
 from fantasy_ai.infrastructure.duckdb_repository import DuckDBWorkspaceRepository
+from fantasy_ai.infrastructure.season_schema import DAILY_STANDINGS_SCHEMA
 
 CAPTURE = TypeAdapter(SeasonCapture)
+DAILY = TypeAdapter(DailyStandings)
 PREFERENCES = TypeAdapter(SeasonPreferences)
 WATCH = TypeAdapter(SeasonWatch)
 BRIEF = TypeAdapter(MorningBrief)
 HISTORY_BATCH_SIZE = 32
-LEAGUE_ZONE = ZoneInfo("America/New_York")
 
 
 class DuckDBSeasonRepository:
@@ -27,18 +29,49 @@ class DuckDBSeasonRepository:
     def load(self, selection: LeagueSelection, *, history: CaptureHistory = "all") -> SavedSeason:
         params = [selection.league_id, selection.season]
         with self.workspace.connection() as db:
-            # Sort metadata before fetching JSON. A trend uses the latest capture on
-            # each league date, while rankings and scenarios need just the latest.
+            first: date | None = None
+            daily: tuple[DailyStandings, ...] = ()
+            if history == "daily" and self._daily_installed(db):
+                state = db.execute(
+                    "SELECT first_date FROM season_daily_state WHERE league_id=? AND season=?",
+                    params,
+                ).fetchone()
+                if state:
+                    first = state[0]
+                    daily = tuple(
+                        DAILY.validate_json(row[0])
+                        for row in db.execute(
+                            "SELECT document FROM season_daily_standings "
+                            "WHERE league_id=? AND season=? ORDER BY snapshot_date",
+                            params,
+                        ).fetchall()
+                    )
+            # Always load the latest rich capture for the current view, but after
+            # cutover historical trend samples never require rich documents.
             observations = db.execute(
                 "SELECT observation_id, captured_at FROM season_observations "
                 "WHERE league_id=? AND season=? "
                 "ORDER BY captured_at DESC, observation_id DESC LIMIT ?",
-                [*params, 1 if history == "latest" else 2000],
+                [*params, 1 if history == "latest" or first else 2000],
             ).fetchall()
+            if first:
+                historical = db.execute(
+                    "SELECT observation_id, captured_at FROM season_observations "
+                    "WHERE league_id=? AND season=? "
+                    "AND (captured_at AT TIME ZONE 'America/New_York')::DATE < ? "
+                    "QUALIFY row_number() OVER (PARTITION BY "
+                    "(captured_at AT TIME ZONE 'America/New_York')::DATE "
+                    "ORDER BY captured_at DESC, observation_id DESC)=1 "
+                    "ORDER BY captured_at DESC LIMIT 2000",
+                    [*params, first],
+                ).fetchall()
+                if observations and historical and historical[0][0] == observations[0][0]:
+                    historical = historical[1:]
+                observations.extend(historical)
             keys = []
             dates = set()
             for key, captured_at in observations:
-                league_date = captured_at.astimezone(LEAGUE_ZONE).date()
+                league_date = captured_at.astimezone(ZONE).date()
                 if history == "daily" and league_date in dates:
                     continue
                 keys.append(key)
@@ -76,7 +109,82 @@ class DuckDBSeasonRepository:
             tuple(WATCH.validate_json(row[0]) for row in watches),
             watches[0][1] if watches else 0,
             attempt[0] if attempt else None,
+            first,
+            daily,
         )
+
+    @staticmethod
+    def _daily_installed(db: DuckDBPyConnection) -> bool:
+        return bool(
+            db.execute(
+                "SELECT 1 FROM information_schema.tables "
+                "WHERE table_schema='main' AND table_name='season_daily_state'"
+            ).fetchone()
+        )
+
+    def claim_daily(self, selection: LeagueSelection, now: datetime, *, connected: bool) -> bool:
+        start, end = window(now)
+        today = start.date()
+        params = [selection.league_id, selection.season]
+        with self.workspace.connection() as db:
+            prefs = db.execute(
+                "SELECT document FROM season_preferences WHERE league_id=? AND season=? "
+                "ORDER BY revision DESC LIMIT 1",
+                params,
+            ).fetchone()
+            if prefs and not PREFERENCES.validate_json(prefs[0]).automatic_daily:
+                return False
+            db.execute("BEGIN TRANSACTION")
+            try:
+                if not self._daily_installed(db):
+                    db.execute(DAILY_STANDINGS_SCHEMA)
+                state = db.execute(
+                    "SELECT first_date, last_attempt_at FROM season_daily_state "
+                    "WHERE league_id=? AND season=?",
+                    params,
+                ).fetchone()
+                if state:
+                    first, attempted = state
+                else:
+                    first = today if now < end else today + timedelta(days=1)
+                    attempted = None
+                    db.execute(
+                        "INSERT INTO season_daily_state VALUES (?, ?, ?, NULL)", [*params, first]
+                    )
+                due = (
+                    connected
+                    and today >= first
+                    and start <= now < end
+                    and (attempted is None or now - attempted >= RETRY)
+                    and not db.execute(
+                        "SELECT 1 FROM season_daily_standings "
+                        "WHERE league_id=? AND season=? AND snapshot_date=?",
+                        [*params, today],
+                    ).fetchone()
+                )
+                if due:
+                    db.execute(
+                        "UPDATE season_daily_state SET last_attempt_at=? "
+                        "WHERE league_id=? AND season=?",
+                        [now, *params],
+                    )
+                db.execute("COMMIT")
+                return bool(due)
+            except Exception:
+                db.execute("ROLLBACK")
+                raise
+
+    def save_daily(self, selection: LeagueSelection, daily: DailyStandings) -> None:
+        with self.workspace.connection() as db:
+            db.execute(
+                "INSERT INTO season_daily_standings VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING",
+                [
+                    selection.league_id,
+                    selection.season,
+                    daily.date,
+                    DAILY.dump_json(daily).decode(),
+                ],
+            )
 
     def save_capture(self, capture: SeasonCapture) -> None:
         with self.workspace.connection() as db:
