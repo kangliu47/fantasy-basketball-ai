@@ -18,6 +18,8 @@ from fantasy_ai.application.models import (
 )
 from fantasy_ai.application.season.daily_standings import (
     ZONE,
+    DailyStandings,
+    matched_point_changes,
     point_total,
     verified_standings,
     window,
@@ -76,6 +78,7 @@ class SeasonTrend:
     date: date
     captured_at: datetime
     points: float | None
+    category_changes: dict[str, float] | None = None
 
 
 @dataclass(frozen=True)
@@ -213,16 +216,23 @@ class SeasonService:
                         observation.captured_at,
                         point_total(standings(observation, saved.preferences.team_id)),
                     )
-            for snapshot in saved.daily_standings:
+            previous_daily: DailyStandings | None = None
+            for snapshot in sorted(saved.daily_standings, key=lambda item: item.date):
                 team = next(
                     (team for team in snapshot.teams if team.team_id == saved.preferences.team_id),
                     None,
                 )
+                total = point_total(team.categories) if team else None
                 days[snapshot.date] = SeasonTrend(
                     snapshot.date,
                     snapshot.captured_at,
-                    point_total(team.categories) if team else None,
+                    total,
+                    matched_point_changes(previous_daily, snapshot, saved.preferences.team_id)
+                    if total is not None
+                    else None,
                 )
+                if total is not None:
+                    previous_daily = snapshot
         trend = tuple(days[day] for day in sorted(days))
         missed: list[date] = []
         start = min(days, default=saved.daily_first_date)

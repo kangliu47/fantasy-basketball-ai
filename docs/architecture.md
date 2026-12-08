@@ -1,5 +1,16 @@
 # Architecture and learning guide
 
+## Today decisions and waiver pairs · December 8, 2026 preview
+
+Today reads category contributions from matched verified daily standings and
+saved player-news signals from the existing injury snapshot. The saved-read
+decisions endpoint validates the live scope before and after a batch and
+uses the same conditional category arithmetic as the named move report.
+Angular presents the evidence and submits exact IDs and starts for a
+comparison. It does not calculate rates or combine provider data. Preview
+fixtures run the app and existing routes with an in-memory repository, read
+methods only and no scheduler. [Decision contract and checks](qa/2026-12-07-today-decision-first.md)
+
 ## Morning standings snapshots — December 7, 2026
 
 An independent ESPN settings/team read uses the existing memory-only session.

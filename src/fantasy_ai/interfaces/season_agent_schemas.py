@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from fantasy_ai.application.season.agent_models import ContextRef, Scenario
-from fantasy_ai.application.season.move_models import AddDrop, TradeOffer, TradePlayer
+from fantasy_ai.application.season.move_models import AddDrop, MoveLens, TradeOffer, TradePlayer
 
 Code = Annotated[str, Field(min_length=1, max_length=20)]
 PlayerID = Annotated[str, Field(min_length=1, max_length=150)]
@@ -113,3 +113,4 @@ class MoveRequest(ClosedRequest):
     days: Literal[7, 15, 30]
     trade: TradeOfferRequest | None = None
     add_drop: AddDropRequest | None = None
+    lens: MoveLens | None = None

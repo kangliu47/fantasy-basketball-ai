@@ -1,5 +1,81 @@
 # Today and ranked waiver regression checklist
 
+## December 8, 2026 · Preview implementation approval
+
+Kang approved both phases for an isolated preview, starting from the
+`fantasy-analytics-v1` mock at `a77f03d`. Open the normal Angular Today
+entry to explain the scored change, judge any reported lineup or role change,
+and see one candidate drop for the leading pickup within 30 seconds. Verify at
+desktop width and 390×844. Finish with a separate loopback, read-only preview,
+passing checks and a feature branch with upstream. Production remains at its
+existing checkout and service.
+
+Use matched daily snapshots for category attribution. Use saved source
+observations for news and the existing seven-day named move calculation for
+pair and two-team comparisons. Rankings are conditional on a shared explicit
+starts scenario and cover the saved pool only. When matchup or slot evidence
+is absent, show the decision-changing unknown and an evidence link. Keep
+Trending and full standings as research destinations.
+
+### Preview ranking contract and fixtures
+
+The Today read is scoped to one saved team, capture signature and seven-day
+recent actuals. The shortlist scores each returned, ownership-consistent
+pickup against compatible roster drops with at least two games each. Each
+comparison assumes three starts for the pickup and three for Keep. Eligibility,
+actual slots, clearance before the starts and remaining caps are unverified.
+Known availability exceptions exclude pickups. Incomplete pairs are omitted.
+A partial saved pool retains its coverage label. Dated ownership suppresses
+the shortlist after 30 minutes, and stale or failed actuals cannot support it.
+
+The server reuses the named move category arithmetic. For a positive change
+it measures the fraction of the gap ahead and for a negative change the
+fraction of the lead below, capped at one per category. A side with no
+neighbor contributes no pressure. Rows with neither distance or missing
+deltas or credited baselines cannot score. Overall weights categories
+equally. Steals & blocks weights each eightfold and doubles the assists-loss
+penalty, filtering pickups to SF/PF eligibility. Assists & shooting weights
+assists fivefold and shooting threefold, with double penalty for losses in
+those categories. Injury openings require a saved teammate injury report,
+a linked player story, at least two played games on each side and a
+five-minute observed increase. Those openings rank by minutes gained and then
+fit. The shortlist keeps the best positive pair per pickup, up to ten per
+lens. It shows the first tested lower pickup-start count that produces Hold,
+when present. These are conditional research heuristics.
+
+The preview opens at `http://127.0.0.1:8813/` with the normal compiled Angular
+entry and the actual saved-read FastAPI routes. The banner links to Current,
+Single, Partial, Stale and Empty synthetic states. From an isolated checkout
+with dependencies installed, build the frontend and run
+`PYTHONPATH=src python -m tests.season.decision_preview --port 8813`.
+The process uses in-memory fixtures and disables its application lifespan
+and write methods. There is no provider account or database input.
+
+Retest **Steals & blocks → Morgan Ellis for Riley Moss** at 3/3 for +4.2 BLK,
+change the drop to Devon Stone for −2.1 BLK, then return to Moss and select
+zero pickup starts for a Hold. Open the full category details to see exact
+percentage-point changes and credited volume context. From the shortlist,
+open **Compare a trade** and choose synthetic Naz Reid for synthetic OG
+Anunoby. Both team tables should show their own keep and move branches. The
+fixture makes no claim about those players’ real rosters, rates or interests.
+
+### Observed preview results
+
+Chrome 158 passed at 1440×900 and 390×844 using the launcher-started app.
+The rank, +4 scored movement and category attribution, chase and defend gaps,
+top named pair and reported Out status fit without scrolling at phone width.
+The ranked lenses, exact pair and lens return, changed drop and starts,
+weighted shooting and two-sided trade passed. Single, partial, stale and
+empty states displayed the expected gaps or recovery. Browser traffic was
+loopback GET only. These are browser checks in synthetic league states.
+
+The Angular build passed with the existing initial-bundle budget warning.
+All 195 Angular tests and 147 season backend tests passed. Strict types
+passed for the affected season modules and tests. The full mypy run reported
+the same 37 errors in two analysis modules on both the feature and its
+starting commit. The daily Mac launcher and private league were outside
+verification.
+
 ## December 7, 2026 · Ranked waiver revision
 
 **Status:** Design review. The earlier Today mock was not approved. Open

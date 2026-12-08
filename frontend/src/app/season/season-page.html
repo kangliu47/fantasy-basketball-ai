@@ -114,15 +114,15 @@
     }
     @if (tab() !== 'settings' && hasCapture()) {
       <div class="evidence-line">
-        <span>
-          @if (tab() !== 'today' || !selectedTeam()) {
-            {{ selectedTeam()?.name || 'Choose your team' }} ·
-          }
-          League saved
-          <time [attr.datetime]="state.capture!.captured_at">{{
-            easternTime(state.capture!.captured_at)
-          }}</time> </span
-        ><span
+        @if (tab() !== 'today' || !selectedTeam()) {
+          <span>
+            {{ selectedTeam()?.name || 'Choose your team' }} · League saved
+            <time [attr.datetime]="state.capture!.captured_at">{{
+              easternTime(state.capture!.captured_at)
+            }}</time>
+          </span>
+        }
+        <span
           >{{ state.connection === 'connected' ? 'ESPN connected' : 'Saved evidence · offline' }}
           @if (!state.capture!.pool_complete) {
             · Partial player-pool coverage
@@ -356,25 +356,25 @@
           <app-season-today
             [view]="state"
             [roster]="ownRoster()"
-            [memberCount]="team.roster.length"
             [teamName]="team.name"
             [poolCurrent]="poolCurrent()"
             [rosterCurrent]="rosterCurrent()"
-            [failed]="checkFailed()"
-            [checking]="checkingBrief()"
-            [brief]="brief()"
+            [checking]="decisions.isLoading()"
+            [decisions]="currentDecisions()"
             [now]="clock()"
             [espnUrl]="espnUrl()"
-            (reviewPlayer)="openDailyPlayer($event, 'today')"
             (showRoster)="openTab('roster')"
-            (showWaivers)="openOverall()"
+            (showDecisions)="decisionLens.set('overall'); openTab('decisions')"
             (showStandings)="openStandings('today')"
             (showData)="sync.open()"
           />
         } @else {
           <section class="surface choose-team">
             <h2>Choose My team</h2>
-            <p>Choose the team you manage to see its current category gaps and roster status.</p>
+            <p>
+              Choose the team you manage to see its standings, roster updates and waiver
+              alternatives.
+            </p>
             <button mat-flat-button type="button" (click)="sync.open()">Open team settings</button>
           </section>
         }
@@ -562,6 +562,21 @@
             }
           }
         </section>
+      }
+      @if (tab() === 'decisions') {
+        @if (decisionContext(); as context) {
+          <app-season-decision-workspace
+            [view]="state"
+            [context]="context"
+            [decisions]="currentDecisions()"
+            [loading]="decisions.isLoading()"
+            [current]="poolCurrent()"
+            [(lens)]="decisionLens"
+            (showToday)="openTab('today')"
+            (showData)="sync.open()"
+            (showResearch)="openOverall()"
+          />
+        }
       }
       @if (tab() === 'landscape') {
         <app-season-landscape
@@ -1114,7 +1129,8 @@
       <section class="empty-state">
         <h2>No saved live-season observation yet</h2>
         <p>
-          Connect ESPN and collect this season’s standings, rosters and available players to begin.
+          Standings changes and waiver alternatives need a saved league check. Connect ESPN and
+          collect the first check.
         </p>
         @if (isConnected()) {
           <button

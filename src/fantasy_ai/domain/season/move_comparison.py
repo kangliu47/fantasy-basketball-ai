@@ -8,6 +8,7 @@ from fantasy_ai.domain.season.models import (
     STAT_KEYS,
     SeasonCapture,
     SeasonPlayer,
+    SeasonStanding,
     SeasonTeam,
     contribution,
     standings,
@@ -102,13 +103,15 @@ def category_changes(
     keep: tuple[Start, ...],
     alternative: tuple[Start, ...],
     unchanged: tuple[Start, ...] = (),
+    *,
+    saved_standings: tuple[SeasonStanding, ...] | None = None,
 ) -> tuple[CategoryChange, ...]:
     """Keep credited totals in both branches. Count deltas can survive missing baselines."""
     baseline: dict[str, float | None] = dict(team.values)
     keep_totals, alternative_totals = start_totals(keep), start_totals(alternative)
     unchanged_totals = start_totals(unchanged)
     result = []
-    for standing in standings(capture, team.id):
+    for standing in saved_standings if saved_standings is not None else standings(capture, team.id):
         code = standing.category
         keys = SHOOTING_KEYS.get(code)
         scale = 100 if keys else 1

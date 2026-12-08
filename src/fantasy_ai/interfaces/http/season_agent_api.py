@@ -5,9 +5,15 @@ from pydantic import ValidationError
 
 from fantasy_ai.application.season.agent_models import AgentResult, failure
 from fantasy_ai.application.season.agent_reports import SeasonAgentReports
+from fantasy_ai.application.season.decision_reports import DecisionResult
 from fantasy_ai.application.season.morning_brief_models import MorningBriefResult
 from fantasy_ai.application.season.service import SeasonService
-from fantasy_ai.interfaces.season_agent_schemas import MoveRequest, OutlookRequest, RankRequest
+from fantasy_ai.interfaces.season_agent_schemas import (
+    ContextRequest,
+    MoveRequest,
+    OutlookRequest,
+    RankRequest,
+)
 
 
 def create_season_agent_router(service: SeasonService) -> APIRouter:
@@ -62,6 +68,16 @@ def create_season_agent_router(service: SeasonService) -> APIRouter:
             data.cursor,
         )
 
+    @router.get("/decisions", response_model=DecisionResult)
+    async def decisions(raw: Request, request: str = Query(max_length=12000)) -> DecisionResult:
+        if not valid_query(raw):
+            return DecisionResult("unavailable", "Unknown or repeated request arguments.")
+        try:
+            context = ContextRequest.model_validate_json(request).domain()
+        except ValidationError:
+            return DecisionResult("unavailable", "Choose a valid saved team and observation.")
+        return await reports.decisions(context)
+
     @router.get("/moves", response_model=AgentResult)
     async def moves(raw: Request, request: str = Query(max_length=12000)) -> AgentResult:
         if not valid_query(raw):
@@ -76,6 +92,7 @@ def create_season_agent_router(service: SeasonService) -> APIRouter:
             data.days,
             data.trade.domain() if data.trade else None,
             data.add_drop.domain() if data.add_drop else None,
+            data.lens,
         )
 
     return router

@@ -27,6 +27,14 @@ from fantasy_ai.domain.season.move_comparison import (
 )
 
 
+def supports_move_categories(capture: SeasonCapture) -> bool:
+    categories = {c.code: (c.numerator, c.denominator) for c in capture.categories}
+    return capture.scoring_format == "ROTO" and categories == {
+        **dict.fromkeys(COUNT_CATEGORIES, (None, None)),
+        **SHOOTING_KEYS,
+    }
+
+
 class MoveError(WorkspaceError):
     def __init__(self, code: str, message: str):
         super().__init__(message)
@@ -108,9 +116,7 @@ def build_move_report(
     now: datetime,
     ownership_usable: bool,
 ) -> MoveData:
-    categories = {c.code: (c.numerator, c.denominator) for c in capture.categories}
-    expected = {**dict.fromkeys(COUNT_CATEGORIES, (None, None)), **SHOOTING_KEYS}
-    if capture.scoring_format != "ROTO" or categories != expected:
+    if not supports_move_categories(capture):
         raise MoveError(
             "UNSUPPORTED_SCORING", "This comparison uses the standard eight roto categories."
         )

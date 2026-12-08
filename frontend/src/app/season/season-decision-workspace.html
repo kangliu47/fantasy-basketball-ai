@@ -1,0 +1,320 @@
+@if (section() === 'shortlist') {
+  <button mat-button type="button" (click)="showToday.emit()">← Back to Today</button>
+  <div class="lenses" role="group" aria-label="Rank by decision" #panelTitle tabindex="-1">
+    @for (option of lenses; track option.key) {
+      <button
+        mat-stroked-button
+        type="button"
+        [attr.aria-pressed]="lens() === option.key"
+        (click)="lens.set(option.key)"
+      >
+        {{ option.label }}
+      </button>
+    }
+  </div>
+  <p>{{ reason() }}</p>
+  @if (loading()) {
+    <p role="status">Reading saved evidence for waiver swaps…</p>
+  } @else if (decisions(); as report) {
+    <p class="source">
+      {{ current() ? report.message : 'Recheck roster and waiver ownership before ranking swaps.' }}
+      @if (report.actual_start && report.actual_end) {
+        Recent actuals {{ report.actual_start }} to {{ report.actual_end }}.
+      }
+      @if (report.pool_at) {
+        Pool saved {{ easternTime(report.pool_at) }}.
+      }
+    </p>
+    @if (options().length) {
+      <p>
+        <strong>Versus Keep, next seven days.</strong> Each swap is a separate choice. Usable starts
+        are unverified.
+      </p>
+      <ol class="shortlist">
+        @for (swap of options(); track swap.add_id) {
+          <li class="surface">
+            <h2>Add {{ swap.add_name }}</h2>
+            <p>
+              <strong>Consider dropping {{ swap.drop_name }}</strong>
+            </p>
+            <p class="source">
+              {{ swap.positions.join('/') || 'Positions unavailable' }} ·
+              {{ swap.availability === 'waiver' ? 'On waivers' : 'Free agent' }} ·
+              {{ swap.sample_games }} add / {{ swap.drop_sample_games }} keep games in sample
+            </p>
+            <dl class="effects">
+              <div>
+                <dt>Gain</dt>
+                <dd>
+                  @for (gain of swap.assessment.gains; track gain.category) {
+                    <span>{{ formatEffect(gain) }}</span>
+                  } @empty {
+                    None in this scenario
+                  }
+                </dd>
+              </div>
+              <div>
+                <dt>Give up</dt>
+                <dd>
+                  @for (cost of swap.assessment.costs; track cost.category) {
+                    <span>{{ formatEffect(cost) }}</span>
+                  } @empty {
+                    None in this scenario
+                  }
+                </dd>
+              </div>
+              <div>
+                <dt>Starts</dt>
+                <dd>{{ report.added_starts }} pickup / {{ report.dropped_starts }} keep assumed</dd>
+              </div>
+            </dl>
+            @if (swap.hold_at_starts !== null) {
+              <p>
+                Hold if the pickup gets {{ swap.hold_at_starts }}
+                {{ swap.hold_at_starts === 1 ? 'start' : 'starts' }} and Keep gets
+                {{ report.dropped_starts }}.
+              </p>
+            } @else {
+              <p>Hold while usable starts or eligibility are unverified.</p>
+            }
+            @if (swap.availability === 'waiver') {
+              <p class="source">
+                {{
+                  swap.waiver_clear_at
+                    ? 'Saved waiver processing ' + easternTime(swap.waiver_clear_at)
+                    : 'Waiver processing time unavailable'
+                }}. Claim cutoff unverified.
+              </p>
+            }
+            @if (lens() === 'injury' ? swap.opening : null; as opening) {
+              <p>{{ opening.reported }} {{ opening.implication }}</p>
+              <p class="source">
+                @if (opening.source_url) {
+                  <a [href]="opening.source_url" target="_blank" rel="noopener noreferrer">{{
+                    opening.attribution
+                  }}</a>
+                } @else {
+                  {{ opening.attribution }}
+                }
+                · {{ easternTime(opening.at) }}
+              </p>
+            }
+            <button
+              mat-stroked-button
+              type="button"
+              #swapButton
+              [attr.data-add-id]="swap.add_id"
+              (click)="openSwap(swap)"
+              [attr.aria-label]="'Compare ' + swap.add_name + ' for ' + swap.drop_name"
+            >
+              Compare this swap
+            </button>
+          </li>
+        }
+      </ol>
+    } @else {
+      <p>
+        {{
+          lens() === 'injury'
+            ? 'No ranked pair has a recent sourced injury opening.'
+            : 'No verified ranked swaps are available for this lens.'
+        }}
+      </p>
+    }
+  } @else {
+    <p role="status">Saved ranking evidence is unavailable.</p>
+  }
+  <div class="actions">
+    <button mat-button type="button" (click)="showData.emit()">Data &amp; connection</button>
+    <button mat-button type="button" (click)="showResearch.emit()">Trending research</button>
+    <button mat-stroked-button type="button" (click)="openTrade()">Compare a trade</button>
+  </div>
+} @else {
+  <button mat-button type="button" (click)="back()">← Back to ranked swaps</button>
+  @if (section() === 'swap') {
+    <h2 #panelTitle tabindex="-1">Add {{ pair()?.add_name }} · drop {{ dropName() }}</h2>
+  } @else {
+    <h2 #panelTitle tabindex="-1">Compare a trade for both teams</h2>
+    <p>
+      Choose one player per team. Both sides use the same saved rate window. Each team’s category
+      gaps come from its own standings.
+    </p>
+  }
+  @if (result.isLoading()) {
+    <p role="status">Comparing saved contributions…</p>
+  } @else if (result.error()) {
+    <p role="alert">The saved comparison could not be read.</p>
+  } @else if (result.value(); as report) {
+    @if (report.data; as data) {
+      @if (data.assessment; as assessment) {
+        <article class="surface verdict">
+          <h3>
+            {{
+              assessment.verdict === 'review'
+                ? 'Worth reviewing under these assumptions'
+                : assessment.verdict === 'hold'
+                  ? 'Hold under these assumptions'
+                  : 'Fit verdict unavailable'
+            }}
+          </h3>
+          <dl class="effects">
+            <div>
+              <dt>Gain</dt>
+              <dd>
+                @for (gain of assessment.gains; track gain.category) {
+                  <span>{{ formatEffect(gain) }}</span>
+                } @empty {
+                  {{
+                    assessment.verdict === 'unavailable'
+                      ? 'Incomplete evidence'
+                      : 'None in modeled categories'
+                  }}
+                }
+              </dd>
+            </div>
+            <div>
+              <dt>Give up</dt>
+              <dd>
+                @for (cost of assessment.costs; track cost.category) {
+                  <span>{{ formatEffect(cost) }}</span>
+                } @empty {
+                  {{
+                    assessment.verdict === 'unavailable'
+                      ? 'Incomplete evidence'
+                      : 'None in modeled categories'
+                  }}
+                }
+              </dd>
+            </div>
+          </dl>
+          <p>Keep is the baseline. Usable starts and lineup capacity are unverified.</p>
+        </article>
+      }
+      @for (team of data.teams; track team.team_id) {
+        <details class="surface" [open]="section() === 'trade'">
+          <summary>{{ team.team_name }} · all category changes versus Keep</summary>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Category</th>
+                  <th scope="col">Keep</th>
+                  <th scope="col">Move</th>
+                  <th scope="col">Change</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of team.categories; track row.category) {
+                  <tr>
+                    <th scope="row">{{ row.category }}</th>
+                    <td>{{ formatBranch(row, row.keep) }}</td>
+                    <td>{{ formatBranch(row, row.alternative) }}</td>
+                    <td>{{ formatEffect(row) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <p class="source">
+            Shooting includes credited makes and attempts on both branches. Only the named future
+            starts are modeled.
+          </p>
+        </details>
+      }
+    }
+    @if (report.limitations.length) {
+      <ul class="source">
+        @for (limit of report.limitations; track limit.code) {
+          <li>{{ limit.message }}</li>
+        }
+      </ul>
+    }
+  }
+
+  <form class="surface setup" (ngSubmit)="compare()" aria-label="Scenario assumptions">
+    <h3>Seven-day start assumptions</h3>
+    <div class="controls">
+      <label
+        >{{ section() === 'trade' ? 'Send from my roster' : 'Try a different drop' }}
+        <select
+          [ngModel]="dropId()"
+          name="drop"
+          (ngModelChange)="dropId.set($event); clearResult()"
+        >
+          <option value="">Choose a roster player</option>
+          @for (p of roster(); track p.id) {
+            <option [value]="p.id">{{ p.name }}</option>
+          }
+        </select>
+      </label>
+      @if (section() === 'trade') {
+        <label
+          >Receive from another team
+          <select
+            [ngModel]="receiveId()"
+            name="receive"
+            (ngModelChange)="receiveId.set($event); clearResult()"
+          >
+            <option value="">Choose an opponent’s player</option>
+            @for (p of otherRoster(); track p.id) {
+              <option [value]="p.id">{{ p.name }}</option>
+            }
+          </select>
+        </label>
+      }
+      <label
+        >{{ section() === 'trade' ? 'Receive starts after trade' : 'Pickup starts' }}
+        <select [ngModel]="added()" name="added" (ngModelChange)="added.set($event); clearResult()">
+          @for (n of starts; track n) {
+            <option [ngValue]="n">{{ n }}</option>
+          }
+        </select>
+      </label>
+      <label
+        >{{ section() === 'trade' ? 'Send starts if kept' : 'Keep starts' }}
+        <select
+          [ngModel]="removed()"
+          name="removed"
+          (ngModelChange)="removed.set($event); clearResult()"
+        >
+          @for (n of starts; track n) {
+            <option [ngValue]="n">{{ n }}</option>
+          }
+        </select>
+      </label>
+      @if (section() === 'trade') {
+        <label
+          >Send starts after trade
+          <select
+            [ngModel]="sendTraded()"
+            name="sendTraded"
+            (ngModelChange)="sendTraded.set($event); clearResult()"
+          >
+            @for (n of starts; track n) {
+              <option [ngValue]="n">{{ n }}</option>
+            }
+          </select>
+        </label>
+        <label
+          >Receive starts if kept
+          <select
+            [ngModel]="receiveKept()"
+            name="receiveKept"
+            (ngModelChange)="receiveKept.set($event); clearResult()"
+          >
+            @for (n of starts; track n) {
+              <option [ngValue]="n">{{ n }}</option>
+            }
+          </select>
+        </label>
+      }
+    </div>
+    <button
+      mat-flat-button
+      type="submit"
+      [disabled]="!dropId() || (section() === 'trade' && !receiveId())"
+    >
+      Compare under these starts
+    </button>
+  </form>
+}

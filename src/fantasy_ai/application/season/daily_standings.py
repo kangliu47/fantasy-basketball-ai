@@ -39,6 +39,39 @@ def point_total(rows: tuple[SeasonStanding, ...]) -> float | None:
     return sum(row.points for row in rows if row.points is not None)
 
 
+def matched_point_changes(
+    previous: DailyStandings | None, current: DailyStandings, team_id: str | None
+) -> dict[str, float] | None:
+    """Attribute points only across matched verified daily observations."""
+    if (
+        previous is None
+        or previous.scoring_period > current.scoring_period
+        or {team.team_id for team in previous.teams} != {team.team_id for team in current.teams}
+    ):
+        return None
+
+    def points(snapshot: DailyStandings) -> dict[str, float]:
+        rows = next((team.categories for team in snapshot.teams if team.team_id == team_id), ())
+        return (
+            {
+                row.category: row.points
+                for row in rows
+                if row.points is not None and isfinite(row.points) and row.reconciled is True
+            }
+            if rows
+            and all(
+                row.reconciled is True and row.points is not None and isfinite(row.points)
+                for row in rows
+            )
+            else {}
+        )
+
+    old, new = points(previous), points(current)
+    if not old or old.keys() != new.keys():
+        return None
+    return {code: new[code] - value for code, value in old.items()}
+
+
 def verified_standings(capture: SeasonCapture) -> DailyStandings | None:
     start, end = window(capture.captured_at)
     if not start <= capture.captured_at < end or capture.scoring_period is None:

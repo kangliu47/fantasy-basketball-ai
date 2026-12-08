@@ -19,7 +19,7 @@ import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { firstValueFrom, map, Subject, Subscription, takeUntil, timer } from 'rxjs';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { HelpTip } from '../core/help-tip';
 import { DataSyncStore } from '../core/data-sync-store';
 import { SeasonLandscape } from './season-landscape';
@@ -32,6 +32,8 @@ import { SeasonPlayerResearch } from './season-player-research';
 import { SeasonNewsStore } from './season-news-store';
 import { SeasonApi } from './season-api';
 import { SeasonToday } from './season-today';
+import { SeasonDecisionWorkspace } from './season-decision-workspace';
+import { MoveContext, MoveLens } from './season-moves.models';
 import {
   easternTime,
   isAvailable,
@@ -66,6 +68,7 @@ type PageTab =
   | 'landscape'
   | 'outlook'
   | 'compare'
+  | 'decisions'
   | 'watchlist'
   | 'settings';
 export interface SeasonEntry {
@@ -88,6 +91,7 @@ export interface SeasonEntry {
     SeasonScenario,
     SeasonInjuries,
     SeasonToday,
+    SeasonDecisionWorkspace,
   ],
   templateUrl: './season-page.html',
   styleUrl: './season-page.scss',
@@ -238,15 +242,34 @@ export class SeasonPage {
   private readonly briefScope = computed(() => {
     const view = this.view();
     const team = this.selectedTeam();
-    if (
-      !this.active() ||
-      !['today', 'player'].includes(this.tab()) ||
-      !view?.capture ||
-      !team ||
-      !this.poolCurrent()
-    )
+    if (!this.active() || this.tab() !== 'player' || !view?.capture || !team || !this.poolCurrent())
       return '';
     return `${view.league_id}/${view.season}/${team.id}/${view.capture.id}`;
+  });
+  readonly decisionLens = signal<MoveLens>('overall');
+  readonly decisionContext = computed((): MoveContext | undefined => {
+    const view = this.view();
+    const team = this.selectedTeam();
+    if (view?.capture && team && view.operation.status !== 'running') {
+      return {
+        league_id: view.league_id,
+        season: view.season,
+        team_id: team.id,
+        signature: view.signature,
+      };
+    }
+    return undefined;
+  });
+  private readonly decisionsVisible = computed(
+    () => this.active() && ['today', 'decisions'].includes(this.tab()),
+  );
+  readonly decisions = rxResource({
+    params: () => (this.decisionsVisible() ? this.decisionContext() : undefined),
+    stream: ({ params }) => this.api.decisions(params),
+  });
+  readonly currentDecisions = computed(() => {
+    const result = this.decisions.hasValue() ? this.decisions.value() : undefined;
+    return result?.signature === this.view()?.signature ? (result ?? null) : null;
   });
   readonly espnUrl = computed(() => leagueEspnUrl(this.leagueId(), this.view()?.season ?? 2027));
   readonly dailyPlayer = computed(
@@ -294,6 +317,8 @@ export class SeasonPage {
         return this.injuryMode() ? 'Injury opportunities' : 'Waivers';
       case 'compare':
         return 'Compare moves';
+      case 'decisions':
+        return 'Waiver alternatives';
       case 'watchlist':
         return 'Watchlist';
       case 'settings':
@@ -306,6 +331,8 @@ export class SeasonPage {
         return this.playerOrigin();
       case 'landscape':
         return this.landscapeOrigin();
+      case 'decisions':
+        return 'outlook';
       default:
         return this.tab();
     }

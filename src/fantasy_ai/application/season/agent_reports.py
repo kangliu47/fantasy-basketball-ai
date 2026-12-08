@@ -1,5 +1,6 @@
 """Compose saved application results and reject mixed evidence before exposing fit."""
 
+import asyncio
 import base64
 import json
 from dataclasses import asdict, dataclass, replace
@@ -24,7 +25,14 @@ from fantasy_ai.application.season.agent_models import (
     TeamChoice,
     failure,
 )
-from fantasy_ai.application.season.move_models import AddDrop, TradeOffer
+from fantasy_ai.application.season.decision_news import decision_news
+from fantasy_ai.application.season.decision_reports import (
+    DecisionResult,
+    assess_pair,
+    build_decisions,
+)
+from fantasy_ai.application.season.injury_ports import InjuryHistory
+from fantasy_ai.application.season.move_models import AddDrop, MoveLens, TradeOffer
 from fantasy_ai.application.season.move_reports import MoveError, build_move_report
 from fantasy_ai.application.season.service import (
     ACTIVE_SEASON,
@@ -168,6 +176,59 @@ class SeasonAgentReports:
         ):
             raise OperationBusy("Evidence changed or refresh started during this read.")
 
+    async def decisions(self, context: ContextRef) -> DecisionResult:
+        try:
+            selection = self.selection(context.league_id, context.season)
+            view = await self.service.view(selection, include_trend=False)
+            if view.signature != context.signature or view.preferences.team_id != context.team_id:
+                raise OperationBusy("Evidence changed.")
+            if view.operation.status == "running":
+                raise OperationBusy("Wait for collection to finish.")
+            team = (
+                next((t for t in view.capture.teams if t.id == context.team_id), None)
+                if view.capture
+                else None
+            )
+            if team is None:
+                return DecisionResult("unavailable", "Choose My team from a saved league check.")
+            capture, source = await self.service.fit_rates(selection, view, "recent", 7)
+            history = (
+                await asyncio.to_thread(self.service.injuries.repository.history, selection.season)
+                if self.service.injuries
+                else InjuryHistory()
+            )
+            now = datetime.now(UTC)
+            news, news_at = await asyncio.to_thread(decision_news, capture, team, history, now)
+            sync = self.service.sync
+            result = await asyncio.to_thread(
+                build_decisions,
+                capture,
+                team,
+                view.standings,
+                source,
+                view.signature,
+                news,
+                news_at,
+                now=now,
+                ownership_usable=(
+                    view.connection == "connected"
+                    and view.operation.status != "error"
+                    and (sync is None or sync.ownership_ready())
+                ),
+            )
+            await self.check_view(selection, context.signature, require_idle=True)
+            return result
+        except (ReportError, OperationBusy):
+            return DecisionResult(
+                "unavailable",
+                "League evidence changed. Reopen Today or check data.",
+                context.signature,
+            )
+        except WorkspaceError:
+            return DecisionResult(
+                "unavailable", "Saved league evidence could not be read.", context.signature
+            )
+
     async def compare_moves(
         self,
         context: ContextRef,
@@ -175,6 +236,7 @@ class SeasonAgentReports:
         days: Literal[7, 15, 30],
         trade: TradeOffer | None,
         add_drop: AddDrop | None,
+        lens: MoveLens | None = None,
     ) -> AgentResult:
         try:
             selection = self.selection(context.league_id, context.season)
@@ -204,6 +266,21 @@ class SeasonAgentReports:
                 ownership_usable=sync is None or sync.ownership_ready(),
             )
             coverage = data.coverage
+            if lens is not None and add_drop is not None:
+                assessment = assess_pair(data.teams[-1].categories, lens)
+                if (
+                    view.connection != "connected"
+                    or view.operation.status == "error"
+                    or capture.pool_error
+                    or coverage.roster_ownership != "fresh"
+                    or coverage.waiver_pool != "fresh"
+                    or not coverage.last_ownership_check_usable
+                    or coverage.credited_baseline != "fresh"
+                    or coverage.production != "fresh"
+                    or coverage.recent_collection_gap
+                ):
+                    assessment = replace(assessment, verdict="unavailable")
+                data = replace(data, assessment=assessment)
             limits = [
                 Limitation(
                     "CONDITIONAL_STARTS",

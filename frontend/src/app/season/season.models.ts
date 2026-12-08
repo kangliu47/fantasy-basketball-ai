@@ -112,7 +112,12 @@ export interface SeasonView {
   capture: SeasonCapture | null;
   preferences: SeasonPreferences;
   standings: SeasonStanding[];
-  trend: { date: string; captured_at: string; points: number | null }[];
+  trend: {
+    date: string;
+    captured_at: string;
+    points: number | null;
+    category_changes?: Record<string, number> | null;
+  }[];
   missed_dates: string[];
   watches: SeasonWatch[];
   watch_revision: number;

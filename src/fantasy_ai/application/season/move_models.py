@@ -9,6 +9,7 @@ from fantasy_ai.domain.season.research import ResearchBasis
 
 Freshness = Literal["fresh", "stale", "unknown"]
 MoveRole = Literal["send", "receive", "add", "drop"]
+MoveLens = Literal["overall", "stocks", "protect", "injury"]
 MoveKind = Literal["trade", "add_drop", "combined"]
 
 
@@ -89,6 +90,13 @@ class MoveCoverage:
 
 
 @dataclass(frozen=True)
+class PairAssessment:
+    verdict: Literal["review", "hold", "unavailable"]
+    gains: tuple[CategoryChange, ...] = ()
+    costs: tuple[CategoryChange, ...] = ()
+
+
+@dataclass(frozen=True)
 class MoveData:
     basis: ResearchBasis
     recent_window_days: Literal[7, 15, 30]
@@ -97,3 +105,4 @@ class MoveData:
     teams: tuple[TeamMove, ...]
     coverage: MoveCoverage
     forecast_roto_points: None = None
+    assessment: PairAssessment | None = None

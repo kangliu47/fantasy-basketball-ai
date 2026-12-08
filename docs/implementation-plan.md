@@ -1,5 +1,14 @@
 # Implementation plan
 
+## Today decisions and waiver pairs · December 8, 2026 preview
+
+Approved for isolated preview. Today leads with scored movement, chase and
+defend gaps, a conditional waiver decision and sourced lineup news when
+available. The four waiver lenses lead to an exact named comparison and
+support a two-sided one-for-one example. Review the shared starts and ranking
+assumptions, evidence gaps and desktop/phone checks before any release.
+[Preview contract](qa/2026-12-07-today-decision-first.md)
+
 ## Morning standings snapshots — December 7, 2026
 
 Verify the 5:45–9 a.m. Eastern chart-only collection window, no duplicates on

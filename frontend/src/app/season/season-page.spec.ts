@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { SeasonNewsStore } from './season-news-store';
 import { SeasonPage } from './season-page';
-import { TodayBriefResult } from './season-today-evidence';
+import { DecisionResult, MoveCategory } from './season-moves.models';
 import { FitBasis, FitStrategy, SeasonPlayerFits, SeasonView } from './season.models';
 
 const emptyView: SeasonView = {
@@ -126,7 +126,11 @@ describe('SeasonPage', () => {
     http.verify({ ignoreCancelled: true });
   });
 
-  async function load(view: SeasonView, overall: boolean | null = false) {
+  async function load(
+    view: SeasonView,
+    overall: boolean | null = false,
+    decision: Partial<DecisionResult> = {},
+  ) {
     if (overall !== null) {
       fixture.componentInstance.tab.set(overall ? 'outlook' : 'landscape');
       fixture.componentInstance.researchMode.set(overall ? 'overall' : 'category');
@@ -151,6 +155,29 @@ describe('SeasonPage', () => {
         message: 'Missing recent evidence',
         players: [],
       });
+    }
+    const decisionRequests =
+      view.capture && view.preferences.team_id && fixture.componentInstance.tab() === 'today'
+        ? [await vi.waitFor(() => http.expectOne((r) => r.url === '/api/season/agent/decisions'))]
+        : [];
+    for (const request of decisionRequests) {
+      if (!request.cancelled)
+        request.flush({
+          state: 'partial',
+          message: 'Synthetic saved evidence',
+          signature: view.signature,
+          shortlists: {},
+          news: [],
+          news_checked_at: null,
+          added_starts: 3,
+          dropped_starts: 3,
+          pool_at: null,
+          actual_start: null,
+          actual_end: null,
+          considered_pickups: 0,
+          observed_pickups: 0,
+          ...decision,
+        });
     }
     await fixture.whenStable();
     fixture.detectChanges();
@@ -224,9 +251,9 @@ describe('SeasonPage', () => {
     );
   });
 
-  it('uses a matching current morning brief on Today and keeps processing separate from the cutoff', async () => {
+  it('opens the exact ranked pair, retains the lens and separates processing from cutoff', async () => {
     const page = fixture.componentInstance;
-    const at = new Date(page.clock()).toISOString();
+    const at = new Date(page.clock() - 1000).toISOString();
     const processing = new Date(page.clock() + 3600000).toISOString();
     const capture = {
       ...populatedView.capture!,
@@ -242,75 +269,93 @@ describe('SeasonPage', () => {
     const view = {
       ...populatedView,
       capture,
-      preferences: { ...populatedView.preferences, team_id: 'team-1' },
+      trend: [
+        { date: '2026-12-05', captured_at: '2026-12-05T11:00:00Z', points: 40 },
+        {
+          date: '2026-12-07',
+          captured_at: '2026-12-07T11:00:00Z',
+          points: 44,
+          category_changes: { STL: 4 },
+        },
+      ],
+      missed_dates: ['2026-12-06'],
     };
-    await load(view, null);
-    const response: TodayBriefResult = {
-      availability_current: true,
-      brief: {
-        observation_id: capture.id,
-        league_id: view.league_id,
-        season: view.season,
-        team_id: 'team-1',
-        availability_at: at,
-        availability_status: 'partial',
-        game_status: 'checked',
-        fit_start: null,
-        fit_end: null,
-        pickups: [
-          {
-            player_id: 'free-1',
-            current_at: at,
-            signal: 'became_available',
-            availability: 'waiver',
-            waiver_clear_at: processing,
-            next_step: 'check_at_clearance',
-            games_in_fit_sample: 4,
-            helpful: { category: 'STL' },
-            harmful: { category: 'AST' },
-            news: null,
-            role: null,
-          },
-        ],
-      },
+    const delta: MoveCategory = {
+      category: 'STL',
+      delta_unit: 'count',
+      delta: 3,
+      keep: 20,
+      alternative: 23,
+      credited: 20,
+      gap_up: 2,
+      buffer_down: 1,
+      shooting: null,
     };
-    http.expectOne('/api/season/agent/morning-brief').flush(response);
-    fixture.detectChanges();
+    const swap = {
+      add_id: 'free-1',
+      add_name: 'Available Player',
+      drop_id: 'own-1',
+      drop_name: 'Roster Player',
+      positions: ['SF'],
+      availability: 'waiver' as const,
+      waiver_clear_at: processing,
+      sample_games: 4,
+      drop_sample_games: 4,
+      hold_at_starts: 0,
+      opening: null,
+      assessment: { verdict: 'review' as const, gains: [delta], costs: [] },
+    };
+    await load(view, null, { shortlists: { overall: [swap], stocks: [swap] } });
     const root = fixture.nativeElement as HTMLElement;
+    const button = (text: string) => {
+      const element = Array.from(root.querySelectorAll('button')).find(
+        (candidate) => candidate.textContent?.trim() === text,
+      );
+      expect(element).toBeDefined();
+      return element!;
+    };
     expect(root.querySelector('h1')?.textContent).toBe('Today');
     expect(root.textContent).toContain('Next known waiver processing');
     expect(root.textContent).toContain('Claim cutoff unverified');
     expect(root.textContent).toContain('Partial player-pool coverage');
-    expect(root.textContent).toContain('Recent team fit favors STL');
-    const review = Array.from(root.querySelectorAll('button')).find(
-      (button) => button.textContent?.trim() === 'Review waiver',
-    )!;
-    review.click();
+    expect(root.textContent).toContain('+4 roto pts');
+    expect(root.textContent).toContain('Steals +4');
+    expect(root.querySelector('.trend .missing')?.textContent).toContain('Missing');
+    button('Review ranked waiver swaps').click();
     fixture.detectChanges();
-    expect(root.querySelector('h1')?.textContent).toBe(
-      capture.players.find((player) => player.id === 'free-1')?.name,
+    expect(root.querySelector('h1')?.textContent).toBe('Waiver alternatives');
+    button('Steals & blocks').click();
+    fixture.detectChanges();
+    button('Compare this swap').click();
+    fixture.detectChanges();
+    const request = await vi.waitFor(() =>
+      http.expectOne((r) => r.url === '/api/season/agent/moves'),
     );
-    expect(root.textContent).toContain('Confirm the claim cutoff and eligibility in ESPN');
-    expect(root.textContent).toContain('Completed FAAB offers and bid guidance are unavailable');
-    expect(root.querySelector<HTMLButtonElement>('.daily-back')?.textContent).toContain(
-      'Back to Today',
-    );
-    root.querySelector<HTMLButtonElement>('.daily-back')?.click();
+    expect(JSON.parse(request.request.params.get('request')!)).toMatchObject({
+      lens: 'stocks',
+      add_drop: { add: 'free-1', drop: 'own-1', added_starts: 3, dropped_starts: 3 },
+    });
+    request.flush({
+      state: 'partial',
+      evidence: null,
+      limitations: [],
+      data: { teams: [], players: [], assessment: { verdict: 'hold', gains: [], costs: [delta] } },
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(root.textContent).toContain('Hold under these assumptions');
+    button('← Back to ranked swaps').click();
+    fixture.detectChanges();
+    expect(button('Steals & blocks').getAttribute('aria-pressed')).toBe('true');
+    button('← Back to Today').click();
     fixture.detectChanges();
     expect(root.querySelector('h1')?.textContent).toBe('Today');
-    page.brief.set({
-      availability_current: true,
-      brief: { ...response.brief!, observation_id: 'old-capture' },
-    });
-    fixture.detectChanges();
-    expect(root.textContent).toContain('No verified pickup lead to review');
-    expect(root.textContent).not.toContain('Recent team fit favors STL');
     page.view.set({ ...view, connection: 'disconnected' });
     fixture.detectChanges();
     expect(root.textContent).toContain('Saved evidence · offline');
+    expect(root.textContent).toContain('Recheck league data before acting');
     expect(root.textContent).not.toContain('Next known waiver processing');
-    expect(root.textContent).not.toContain('Nothing urgent');
-    expect(root.textContent).toContain('Category gaps & leads');
+    expect(root.querySelector('.gaps')).toBeTruthy();
   });
 
   it('starts with dated market movement and carries in-place focus into a roster comparison', async () => {
