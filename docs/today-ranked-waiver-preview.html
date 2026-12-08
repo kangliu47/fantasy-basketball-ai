@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en" data-ui-style="fantasy-analytics-v1">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>Ranked waiver review · Fantasy Basketball</title>
+  <link rel="stylesheet" href="showcase-theme.css">
+  <link rel="stylesheet" href="today-preview.css">
+  <style>
+    .showcase-page { max-width: 1040px; padding-top: 18px; }
+    .showcase-title { font-size: 1.8rem; }
+    .showcase-card { padding: 15px; }
+    .team-summary .line { min-height: 36px; }
+    .team-summary h2 { margin: 0; }
+    .position { font-size: 1.25rem; margin-block: 4px; }
+    .attribution { margin-top: 5px; }
+    .gaps { border-top: 1px solid var(--showcase-line); margin-top: 9px; padding-top: 8px; }
+    .gaps div, .effects div { display: grid; grid-template-columns: 68px 1fr; gap: 5px; }
+    dt { color: var(--showcase-heading); font-weight: 700; }
+    dd { margin: 0; }
+    .next p { margin-bottom: 10px; }
+    .next .timing { margin: 10px 0 0; }
+    .timing { border-top: 1px solid var(--showcase-line); padding-top: 8px; }
+    .link-button { border-color: transparent; color: var(--showcase-green-strong); background: transparent; }
+    .lenses { display: flex; flex-wrap: wrap; gap: 6px; margin-block: 10px 8px; }
+    .lens-reason { margin-bottom: 4px; }
+    .count { margin: 12px 0 4px; }
+    .shortlist { margin: 0; padding-left: 29px; }
+    .swap { padding: 12px 14px; }
+    .swap::marker { font-size: 1.06rem; font-weight: 750; color: var(--showcase-heading); }
+    .swap h2 { margin-bottom: 2px; }
+    .swap p { margin-bottom: 4px; }
+    .effects { margin: 8px 0; }
+    .effects div { grid-template-columns: 66px 1fr; }
+    .condition { border-top: 1px solid var(--showcase-line); padding-top: 7px; }
+    .pair-button { margin-top: 5px; }
+    .compare-controls { display: flex; flex-wrap: wrap; gap: 8px 12px; margin-block: 12px; align-items: end; }
+    .compare-controls label { display: grid; gap: 4px; font-size: .875rem; font-weight: 650; }
+    .category-detail { border-top: 1px solid var(--showcase-line); margin-top: 12px; padding-top: 5px; }
+    .blocks-call { background: var(--showcase-surface-soft); padding: 6px 9px; border-radius: 8px; }
+    .preview-controls { border-top: 1px solid var(--showcase-line); margin-top: 16px; padding-top: 9px; }
+    @media (max-width: 560px) {
+      .showcase-title { font-size: 1.65rem; }
+      .nav-link { padding-inline: 6px; }
+      .team-summary, .next { margin-block: 10px; }
+      .team-summary .link-button { padding: 4px 0; min-height: 36px; }
+      .lenses > button { flex: 1 0 42%; padding: 6px; }
+      .shortlist { padding-left: 23px; }
+      .swap h2 { font-size: 1.18rem; }
+    }
+  </style>
+  <script src="today-ranked-waiver-preview.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to main</a>
+  <header class="app-shell">
+    <div class="showcase-header">
+      <span class="showcase-brand">Fantasy Basketball</span>
+      <span class="showcase-status">Synthetic preview</span>
+    </div>
+    <div class="navigation">
+      <nav aria-label="Daily decisions">
+        <button type="button" class="showcase-button nav-link" data-go="today" aria-current="page">Today</button>
+        <button type="button" class="showcase-button nav-link" data-go="roster">My roster</button>
+        <button type="button" class="showcase-button nav-link" data-go="alternatives">Waivers</button>
+        <button type="button" class="showcase-button nav-link" data-go="compare">Compare</button>
+      </nav>
+    </div>
+  </header>
+  <main class="showcase-page" id="main">
+    <div id="content"></div>
+    <footer class="preview-controls">
+      <label for="preview-state">Preview state</label>
+      <select id="preview-state">
+        <option value="ready">Saved checks available</option>
+        <option value="partial">Incomplete player sample</option>
+        <option value="stale">Stale pool and standings</option>
+        <option value="empty">First check needed</option>
+      </select>
+    </footer>
+  </main>
+</body>
+</html>
