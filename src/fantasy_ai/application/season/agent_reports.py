@@ -45,6 +45,8 @@ from fantasy_ai.domain.season.models import CALCULATION_VERSION, SeasonCapture
 from fantasy_ai.domain.season.recommendations import PLAYER_FIT_VERSION, PlayerFit
 from fantasy_ai.domain.season.research import ResearchBasis, rank_population
 
+WAIVER_RANKINGS_PAUSED = True
+
 
 class ReportError(WorkspaceError):
     def __init__(self, code: str, message: str):
@@ -199,6 +201,15 @@ class SeasonAgentReports:
             )
             now = datetime.now(UTC)
             news, news_at = await asyncio.to_thread(decision_news, capture, team, history, now)
+            if WAIVER_RANKINGS_PAUSED:
+                await self.check_view(selection, context.signature, require_idle=True)
+                return DecisionResult(
+                    "unavailable",
+                    "Ranked waiver swaps are paused while roster-value safeguards are reviewed.",
+                    context.signature,
+                    news=news,
+                    news_checked_at=news_at,
+                )
             sync = self.service.sync
             result = await asyncio.to_thread(
                 build_decisions,
@@ -269,7 +280,8 @@ class SeasonAgentReports:
             if lens is not None and add_drop is not None:
                 assessment = assess_pair(data.teams[-1].categories, lens)
                 if (
-                    view.connection != "connected"
+                    WAIVER_RANKINGS_PAUSED
+                    or view.connection != "connected"
                     or view.operation.status == "error"
                     or capture.pool_error
                     or coverage.roster_ownership != "fresh"
