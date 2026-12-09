@@ -24,6 +24,7 @@ class PlayerGameHistory:
     player_id: str
     games: tuple[PlayerGame, ...]
     complete: bool
+    season_totals: dict[str, float] | None = None
 
 
 @dataclass(frozen=True)

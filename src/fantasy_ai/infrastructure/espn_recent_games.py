@@ -156,7 +156,9 @@ def parse_history(
         and obj(r).get("statSplitTypeId") == 0
         and obj(r).get("scoringPeriodId") == 0
     ]
-    gp = number(obj(totals[0].get("stats")).get("42")) if len(totals) == 1 else None
+    total_stats = obj(totals[0].get("stats")) if len(totals) == 1 else {}
+    season_totals = stats(total_stats)
+    gp = season_totals.get("GP")
     # ESPN can include scheduled daily rows with literally empty stat objects.
     # They are not played games or explicit DNPs. Exclude them only when every
     # season appearance is accounted for by the nonempty records and aggregate GP.
@@ -206,4 +208,4 @@ def parse_history(
         cleaned["MIN"] = minutes if minutes is not None and minutes >= 0 else None
         if at >= since:
             games.append(PlayerGame(event, at, cleaned))
-    return PlayerGameHistory(player_id, tuple(games), complete)
+    return PlayerGameHistory(player_id, tuple(games), complete, season_totals or None)

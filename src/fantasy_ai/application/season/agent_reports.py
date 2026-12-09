@@ -43,6 +43,7 @@ from fantasy_ai.application.season.service import (
 from fantasy_ai.application.season.waiver_protection import screen_waivers
 from fantasy_ai.domain.season.fit_evidence import FitEvidence, select_fit_rates
 from fantasy_ai.domain.season.models import CALCULATION_VERSION, SeasonCapture
+from fantasy_ai.domain.season.move_comparison import threatened_leads
 from fantasy_ai.domain.season.recommendations import PLAYER_FIT_VERSION, PlayerFit
 from fantasy_ai.domain.season.research import ResearchBasis, rank_population
 
@@ -306,8 +307,9 @@ class SeasonAgentReports:
                         or "The selected rates or combined move are a hypothetical scenario."
                     )
                 await self.check_view(selection, context.signature, require_idle=True)
-            if lens is not None and add_drop is not None:
-                assessment = assess_pair(data.teams[-1].categories, lens)
+            at_risk = threatened_leads(data.teams[-1].categories) if add_drop else ()
+            if add_drop is not None and (lens is not None or at_risk):
+                assessment = assess_pair(data.teams[-1].categories, lens or "overall")
                 if (
                     view.connection != "connected"
                     or view.operation.status == "error"
@@ -322,7 +324,9 @@ class SeasonAgentReports:
                     assessment = replace(assessment, verdict="unavailable")
                 if assessment.verdict == "review" and add_drop.added_starts == 0:
                     assessment = replace(assessment, verdict="hold")
-                if blocker:
+                if at_risk:
+                    assessment = replace(assessment, verdict="hold")
+                elif blocker:
                     assessment = replace(assessment, verdict="hypothetical")
                 data = replace(data, assessment=assessment)
             limits = [
@@ -346,6 +350,14 @@ class SeasonAgentReports:
             if add_drop is not None and not coverage.pool_complete:
                 limits.append(
                     Limitation("PARTIAL_POOL", "The saved pool covers only observed players.")
+                )
+            if at_risk:
+                categories = ", ".join(at_risk)
+                limits.append(
+                    Limitation(
+                        "CATEGORY_LEAD_AT_RISK",
+                        f"The modeled loss reaches or exceeds the saved cushion in {categories}.",
+                    )
                 )
             if blocker:
                 limits.append(Limitation("HYPOTHETICAL_DROP", blocker))

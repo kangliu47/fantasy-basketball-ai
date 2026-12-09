@@ -22,6 +22,7 @@ class SeasonPlayer:
     availability: Literal["rostered", "free_agent", "waiver", "unknown"]
     waiver_clear_at: datetime | None = None
     per_game: dict[str, float | None] | None = None
+    espn_droppable: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -42,6 +43,7 @@ class SeasonWaiver:
     acquisition_limit: int | None = None
     waiver_hours: int | None = None
     lineup_lock: str | None = None
+    uses_undroppable_list: bool | None = None
 
 
 @dataclass(frozen=True)

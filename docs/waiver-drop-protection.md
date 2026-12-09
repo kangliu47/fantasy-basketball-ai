@@ -19,6 +19,9 @@ and preserves the arithmetic.
    check within 30 minutes and consistent roster IDs, availability and
    team attribution. Candidate and drop must have current active status.
    A contrary current injury report removes them from automatic decisions.
+   Preserve both the provider's boolean player flag and the observed league
+   setting. An explicit undroppable flag protects the player unless the
+   league is known to disable the list. A missing flag stays unknown.
 2. Protect a player at 70% or greater in the dated ESPN-wide roster-share
    population. A current snapshot must include a successful market check,
    a matching ESPN ID and name, and a provider timestamp no more than
@@ -35,18 +38,24 @@ and preserves the arithmetic.
    the volume-weighted league credited shooting rates, with a real zero
    attempts line eligible as zero excess makes. Use midranks for ties.
    The owned median requires at least half of the verified rostered cohort.
-4. Current reviewed projections (within seven days) can veto a drop when
-   they support a 30-minute role or above-median production. A documented
-   reduction in projected production relative to Keep also vetoes the pair.
-   An older import supplies no current rest-of-season estimate. A slump or
-   absence supplies no return date, future credit or IR capacity. Review
-   those factors manually, even for a player with a serious injury.
+   Also require the current fantasy-season regular aggregate from the same
+   source with at least eight games. Divide totals by games, including makes
+   and attempts, and protect an above-median season profile independently.
+4. A reviewed projection for the current season, dated within 90 days,
+   can protect a 30-minute role or above-median profile. Treat preseason
+   rates as a value veto. Only the seven-day freshness window supports a
+   projected pickup comparison. From verified appearance dates, check for
+   a gap of at least 14 days followed by a return within 30 days. Hold if
+   fewer than four games followed the gap or the latest four average more
+   than four minutes below the prior played-game sample (up to five).
+   Require a usable minutes sample on both sides. The gap alone does not
+   identify an injury or establish IR capacity or future usage.
 5. Only confirm fringe candidacy at 35% or lower rostered with complete
    longer-window coverage and observed replacement depth. At least two
    active unowned players at each eligible position must be within five
    percentile-index points of the outgoing player's broad value or better
-   in both windows. The pickup itself must be at least as strong in both
-   windows, and must cover any eligible position that would otherwise lose
+   in every window. The pickup itself must be at least as strong in every
+   window, and must cover any eligible position that would otherwise lose
    its last currently active roster option. Positional eligibility provides
    no proof of a usable slot.
 6. Free agents qualify for the no-spend screen. A waiver must have saved
@@ -56,6 +65,14 @@ and preserves the arithmetic.
    scenario depends on claim priority, other bids, processing, lineup locks,
    claim cutoff and acquisition limits. Draft auction prices are a separate
    historical economy. They supply no waiver price.
+
+Veto every ranked swap whose modeled loss relative to Keep reaches or
+exceeds a lower neighbor's saved category cushion, including a tie. Use
+counts or percentage points on both sides of that check. A manual scenario
+with this loss shows Hold and retains its gains and costs, regardless of
+lens or whether the player passed the separate waiver screen. This compares
+risk with a saved gap. It supplies no projection of either team's other
+contributions.
 
 Only after these checks does the existing seven-day gap and lead heuristic
 choose the best drop per returned pickup and order up to ten options per
@@ -73,7 +90,9 @@ and stale evidence remain visible.
   fringe players, without recording private league data in Git.
 - Exercise the synthetic short slump, severe injury, missing market evidence,
   longer-window tradeoff, scarce position, disputed ownership, paid and
-  unknown costs, and zero-start sensitivity cases.
+  unknown costs, season-value and provider restrictions, appearance-gap
+  recovery, an expendable spot that still passes, and close-category losses
+  that block shortlisting even with a positive fit score.
 - From the Mac launcher at 1440×900 and 390×844, verify the leading swap,
   each lens, a protected manual drop, a Hold, and an independent bilateral
   trade. Exercise disconnected recovery and retain the previous release

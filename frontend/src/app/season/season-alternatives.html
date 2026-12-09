@@ -160,6 +160,11 @@
       } @else if (impact.hasValue()) {
         @let report = impact.value();
         @if (report.data; as move) {
+          @for (limitation of report.limitations; track limitation.code) {
+            @if (limitation.code === 'CATEGORY_LEAD_AT_RISK') {
+              <p><strong>Hold.</strong> {{ limitation.message }}</p>
+            }
+          }
           <p>
             {{ name(impactTarget()) }} · {{ addedStarts() }} incoming /
             {{ removedStarts() }} outgoing credited starts
@@ -227,7 +232,9 @@
         }
         <ul [attr.role]="report.data ? null : 'alert'">
           @for (limitation of report.limitations; track limitation.code) {
-            <li>{{ limitation.message }}</li>
+            @if (limitation.code !== 'CATEGORY_LEAD_AT_RISK') {
+              <li>{{ limitation.message }}</li>
+            }
           }
         </ul>
       }

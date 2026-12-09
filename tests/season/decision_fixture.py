@@ -143,6 +143,8 @@ def fixture(now: datetime, mode: Mode = "current") -> tuple[SavedSeason, InjuryH
                 for index, hours in enumerate((6, 28, 62, 87, 216, 288, 408, 480, 552, 624))
             ),
             complete=not (mode == "partial" and player_id == ELLIS),
+            season_totals={key: value * 16 for key, value in zip(KEYS, rates, strict=True)}
+            | {"GP": 16.0},
         )
         for player_id, _, _, _, rates in specs
     )
@@ -177,7 +179,7 @@ def fixture(now: datetime, mode: Mode = "current") -> tuple[SavedSeason, InjuryH
                 values[stat] += direction * (higher if positive else lower)
             for makes, attempts, higher_rate, lower_rate in (
                 ("FGM", "FGA", 0.004, 0.003),
-                ("FTM", "FTA", 0.0055, 0.002),
+                ("FTM", "FTA", 0.0055, 0.0025),
             ):
                 rate = base[makes] / base[attempts] + direction * (
                     higher_rate if positive else lower_rate

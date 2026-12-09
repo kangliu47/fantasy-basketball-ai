@@ -57,6 +57,7 @@ def map_pool_player(entry: JsonObject, league_id: int, season: int) -> SeasonPla
         availability = "free_agent"
     elif owner == 0 and status == "WAIVERS":
         availability = "waiver"
+    droppable = player.get("droppable")
     return SeasonPlayer(
         pid,
         _text(player.get("fullName"), "Unnamed player")[:150],
@@ -65,6 +66,7 @@ def map_pool_player(entry: JsonObject, league_id: int, season: int) -> SeasonPla
         _text(player.get("injuryStatus"))[:60] or None,
         availability,
         timestamp(entry.get("waiverProcessDate")),
+        espn_droppable=droppable if type(droppable) is bool else None,
     )
 
 
@@ -165,13 +167,16 @@ def map_capture(
     faab = acquisition.get("isUsingAcquisitionBudget")
     faab = faab if type(faab) is bool else None
     budget = nonnegative(acquisition.get("acquisitionBudget")) if faab is True else None
+    roster_settings = _object(cfg.get("rosterSettings"))
+    observes_list = roster_settings.get("isUsingUndroppableList")
     waiver = SeasonWaiver(
         faab,
         budget,
         nonnegative(acquisition.get("minimumBid")),
         integer(acquisition.get("acquisitionLimit")),
         integer(acquisition.get("waiverHours")),
-        _text(_object(cfg.get("rosterSettings")).get("lineupLocktimeType")) or None,
+        _text(roster_settings.get("lineupLocktimeType")) or None,
+        observes_list if type(observes_list) is bool else None,
     )
     roster_by_team = {
         team_id(selection.league_id, selection.season, t.get("id")): t for t in raw_rosters
@@ -213,7 +218,10 @@ def map_capture(
             messages.append(
                 "Ownership changed during collection; conflicting availability was withheld."
             )
-        players[pid] = player
+        pool_player = players.get(pid)
+        flags = (player.espn_droppable, pool_player.espn_droppable if pool_player else None)
+        explicit = False if False in flags else True if True in flags else None
+        players[pid] = replace(player, espn_droppable=explicit)
     if not complete:
         messages.append(
             "Available-player pool coverage is partial or unverified; "

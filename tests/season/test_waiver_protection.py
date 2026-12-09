@@ -190,9 +190,156 @@ def test_conflicting_pickup_ownership_and_current_projection_are_vetoes() -> Non
         screen_waivers(capture, team, history, projected, now, now).drops[MOSS].state == "protected"
     )
     assert (
-        screen_waivers(capture, team, history, projected, now - timedelta(days=30), now)
+        screen_waivers(capture, team, history, projected, now - timedelta(days=91), now)
         .drops[MOSS]
         .state
         == "fringe"
     )
     assert STONE not in screen.candidates
+
+
+def test_season_value_and_explicit_espn_restriction_veto_a_fringe_drop() -> None:
+    now = datetime.now(UTC)
+    saved, history = fixture(now)
+    capture = saved.captures[0]
+    team = capture.teams[0]
+    positive = screen_waivers(capture, team, history, capture, None, now)
+    assert positive.drops[MOSS].state == "fringe"
+    assert positive.pair_blocker(capture, positive.candidates[ELLIS], MOSS) is None
+
+    stronger_season = replace(
+        capture,
+        recent_games=tuple(
+            replace(
+                profile,
+                season_totals={
+                    key: amount * 4
+                    for key, amount in (profile.season_totals or {}).items()
+                    if key != "GP"
+                }
+                | {"GP": 16.0},
+            )
+            if profile.player_id == MOSS
+            else profile
+            for profile in capture.recent_games
+        ),
+    )
+    assert (
+        screen_waivers(stronger_season, team, history, capture, None, now).drops[MOSS].state
+        == "protected"
+    )
+
+    missing_season = replace(
+        capture,
+        recent_games=tuple(
+            replace(profile, season_totals=None) if profile.player_id == MOSS else profile
+            for profile in capture.recent_games
+        ),
+    )
+    assert (
+        screen_waivers(missing_season, team, history, capture, None, now).drops[MOSS].state
+        == "hold"
+    )
+
+    provider_restricted = replace(
+        capture,
+        players=tuple(
+            replace(p, espn_droppable=False) if p.id == MOSS else p for p in capture.players
+        ),
+        waiver=replace(capture.waiver, uses_undroppable_list=True),
+    )
+    result = screen_waivers(provider_restricted, team, history, capture, None, now)
+    assert result.drops[MOSS].state == "protected"
+    assert "ESPN lists" in result.drops[MOSS].reason
+
+
+def test_active_player_after_appearance_gap_stays_off_drop_list_until_role_recovers() -> None:
+    now = datetime.now(UTC)
+    saved, history = fixture(now)
+    capture = saved.captures[0]
+    team = capture.teams[0]
+    profile = next(p for p in capture.recent_games if p.player_id == MOSS)
+    past = tuple(
+        replace(g, played_at=now - timedelta(days=28 + i), values={**g.values, "MIN": 31.0})
+        for i, g in enumerate(profile.games[8:])
+    )
+    resumed = tuple(
+        replace(g, played_at=now - timedelta(days=2 * i, hours=3), values={**g.values, "MIN": 24.0})
+        for i, g in enumerate(profile.games[:8])
+    )
+    changed = replace(
+        capture,
+        recent_games=tuple(
+            replace(p, games=(*resumed, *past)) if p.player_id == MOSS else p
+            for p in capture.recent_games
+        ),
+    )
+    report = screen_waivers(changed, team, history, capture, None, now)
+    assert report.drops[MOSS].state == "hold"
+    assert "return to role" in report.drops[MOSS].reason
+    recovered = replace(
+        changed,
+        recent_games=tuple(
+            replace(
+                p, games=(*(replace(g, values={**g.values, "MIN": 28.0}) for g in resumed), *past)
+            )
+            if p.player_id == MOSS
+            else p
+            for p in changed.recent_games
+        ),
+    )
+    assert (
+        screen_waivers(recovered, team, history, capture, None, now).drops[MOSS].state == "fringe"
+    )
+
+
+def test_close_assist_lead_vetoes_every_lens_even_for_an_expendable_drop() -> None:
+    now = datetime.now(UTC)
+    saved, history = fixture(now)
+    capture = saved.captures[0]
+    team = capture.teams[0]
+    screen = screen_waivers(capture, team, history, capture, None, now)
+    seven, evidence = select_fit_rates(capture, "recent", 7, None)
+    players = tuple(p for p in seven.players if p.team_id or p.id == ELLIS)
+    add = next(p for p in players if p.id == ELLIS)
+    assert add.per_game is not None
+    add = replace(add, per_game={**add.per_game, "AST": 0.3})
+    drop = next(p for p in players if p.id == MOSS)
+    assert screen.pair_blocker(capture, add, drop.id) is None
+    seven = replace(seven, players=tuple(add if p.id == ELLIS else p for p in players))
+    normal = standings(seven, OWNER)
+    for buffer in (1.0, 8.0):
+        rows = tuple(replace(r, buffer_down=buffer) if r.category == "AST" else r for r in normal)
+        result = build_decisions(
+            seven,
+            team,
+            rows,
+            evidence,
+            "fixture",
+            (),
+            None,
+            screen,
+            now=now,
+            ownership_usable=True,
+        )
+        if buffer == 1:
+            assert not any(result.shortlists.values())
+        else:
+            assert result.shortlists["stocks"][0].drop_id == MOSS
+
+
+def test_dated_assist_tradeoff_is_hold_under_every_lens() -> None:
+    from fantasy_ai.application.season.decision_reports import LENSES, pair_score
+    from fantasy_ai.domain.season.move_comparison import CategoryChange, threatened_leads
+
+    changes = tuple(
+        CategoryChange(code, "count", 100, 110, 110 + delta, delta, gap, cushion)
+        for code, delta, gap, cushion in (
+            ("STL", 1.2, 1.0, 10.0),
+            ("BLK", 0.2, 0.2, 14.0),
+            ("AST", -6.3, 20.0, 1.0),
+        )
+    )
+    assert pair_score(changes, "stocks") == pytest.approx(14)
+    assert threatened_leads(changes) == ("AST",)
+    assert all(assess_pair(changes, lens).verdict == "hold" for lens in LENSES)

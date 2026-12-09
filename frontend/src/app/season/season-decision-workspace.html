@@ -182,6 +182,11 @@
                     : 'Fit verdict unavailable'
             }}
           </h3>
+          @for (limit of report.limitations; track limit.code) {
+            @if (limit.code === 'CATEGORY_LEAD_AT_RISK') {
+              <p>{{ limit.message }}</p>
+            }
+          }
           @if (assessment.verdict === 'hypothetical') {
             @for (limit of report.limitations; track limit.code) {
               @if (limit.code === 'HYPOTHETICAL_DROP') {
@@ -257,7 +262,11 @@
     @if (report.limitations.length) {
       <ul class="source">
         @for (limit of report.limitations; track limit.code) {
-          @if (!report.data?.assessment || limit.code !== 'HYPOTHETICAL_DROP') {
+          @if (
+            limit.code !== 'CATEGORY_LEAD_AT_RISK' &&
+            (report.data?.assessment?.verdict !== 'hypothetical' ||
+              limit.code !== 'HYPOTHETICAL_DROP')
+          ) {
             <li>{{ limit.message }}</li>
           }
         }

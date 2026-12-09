@@ -17,7 +17,12 @@ from fantasy_ai.application.season.waiver_protection import (
 )
 from fantasy_ai.domain.season.fit_evidence import FitEvidence
 from fantasy_ai.domain.season.models import SeasonCapture, SeasonPlayer, SeasonStanding, SeasonTeam
-from fantasy_ai.domain.season.move_comparison import CategoryChange, Start, category_changes
+from fantasy_ai.domain.season.move_comparison import (
+    CategoryChange,
+    Start,
+    category_changes,
+    threatened_leads,
+)
 
 ASSUMED_STARTS = 3
 LENSES: tuple[MoveLens, ...] = ("overall", "stocks", "protect", "injury")
@@ -92,7 +97,13 @@ def pair_score(rows: tuple[CategoryChange, ...], lens: MoveLens) -> float | None
 def assess_pair(rows: tuple[CategoryChange, ...], lens: MoveLens) -> PairAssessment:
     score = pair_score(rows, lens)
     verdict: Literal["review", "hold", "unavailable"] = (
-        "unavailable" if score is None else "review" if score > 1e-9 else "hold"
+        "hold"
+        if threatened_leads(rows)
+        else "unavailable"
+        if score is None
+        else "review"
+        if score > 1e-9
+        else "hold"
     )
 
     def influential(sign: int) -> tuple[CategoryChange, ...]:
@@ -202,6 +213,8 @@ def build_decisions(
                 (Start(add, ASSUMED_STARTS),),
                 saved_standings=standings,
             )
+            if threatened_leads(rows):
+                continue
             for lens in LENSES:
                 if lens == "stocks" and not {"SF", "PF"}.intersection(add.positions):
                     continue
@@ -255,7 +268,7 @@ def build_decisions(
         )
     partial = not capture.pool_complete or considered < len(available)
     if not any(shortlists.values()):
-        message = "Hold. No screened pair improved category fit at the assumed starts."
+        message = "Hold. No screened pair improved fit while preserving current category leads."
     else:
         message = (
             "Fringe swaps ranked within the covered pool. Waiver claims assume zero FAAB."

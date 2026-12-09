@@ -1,5 +1,13 @@
 # Today and ranked waiver regression checklist
 
+## December 8, 2026 · Value and lead acceptance review
+
+Use the full saved season profile and established role context before
+classifying a player as expendable. Verify the provider's drop restriction
+and league setting independently. A modeled loss that reaches the saved
+category cushion blocks every automatic lens and shows Hold in a named
+scenario. Keep the existing comparison controls and both trade tables.
+
 ## December 8, 2026 · Roster-value safeguard
 
 A seven-day comparison placed a core roster player on several waiver

@@ -97,6 +97,18 @@ def _difference(alternative: float | None, keep: float | None) -> float | None:
     return alternative - keep if alternative is not None and keep is not None else None
 
 
+def threatened_leads(rows: tuple[CategoryChange, ...]) -> tuple[str, ...]:
+    """Identify modeled losses that reach the next team's saved category value."""
+    return tuple(
+        row.category
+        for row in rows
+        if row.delta is not None
+        and row.buffer_down is not None
+        and row.delta < -1e-9
+        and -row.delta + 1e-9 >= row.buffer_down
+    )
+
+
 def category_changes(
     capture: SeasonCapture,
     team: SeasonTeam,

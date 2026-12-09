@@ -10,10 +10,11 @@ from fantasy_ai.application.season.decision_news import CURRENT
 from fantasy_ai.application.season.injury_ports import InjuryHistory
 from fantasy_ai.domain.season.fit_evidence import select_fit_rates
 from fantasy_ai.domain.season.injuries import InjurySnapshot
-from fantasy_ai.domain.season.models import SeasonCapture, SeasonPlayer, SeasonTeam
-from fantasy_ai.domain.season.roster_value import broad_values
+from fantasy_ai.domain.season.models import STAT_KEYS, SeasonCapture, SeasonPlayer, SeasonTeam
+from fantasy_ai.domain.season.research import NEW_YORK
+from fantasy_ai.domain.season.roster_value import broad_values, role_recovery_uncertain
 
-WAIVER_POLICY_VERSION = "waiver-drop-2026-12-08-v1"
+WAIVER_POLICY_VERSION = "waiver-drop-2026-12-08-v2"
 CORE_DEMAND = 70.0
 FRINGE_DEMAND = 35.0
 CORE_MINUTES = 30.0
@@ -21,7 +22,7 @@ REPLACEMENT_DEPTH = 2
 # Difference in the average category-percentile index. Used only to measure depth.
 SIMILAR_VALUE = 0.05
 PAID_OR_UNKNOWN = "Paid or unverified claims require a separate FAAB decision."
-MISSING_RATES = "Verified 15- and 30-day production and role evidence is incomplete."
+MISSING_RATES = "Verified season, 15-day or 30-day production and role evidence is incomplete."
 
 
 @dataclass(frozen=True)
@@ -35,7 +36,7 @@ class DropReview:
 class WaiverScreen:
     drops: dict[str, DropReview]
     candidates: dict[str, SeasonPlayer]
-    recent: tuple[dict[str, float], dict[str, float]]
+    value_windows: tuple[dict[str, float], ...]
     projections: dict[str, float]
     positions_to_keep: dict[str, set[str]]
     now: datetime
@@ -51,8 +52,8 @@ class WaiverScreen:
             return "The pickup's ownership, status, or longer-window evidence is incomplete."
         if not self.positions_to_keep[drop_id].issubset(add.positions):
             return "The swap would remove the last confirmed active coverage of a position."
-        if any(window[add.id] + 1e-9 < window[drop_id] for window in self.recent):
-            return "The pickup trails Keep in comparable 15- or 30-day production."
+        if any(window[add.id] + 1e-9 < window[drop_id] for window in self.value_windows):
+            return "The pickup trails Keep in one of the covered production windows."
         projected_drop = self.projections.get(drop_id)
         projected_add = self.projections.get(add.id)
         if projected_drop is not None and (projected_add is None or projected_add < projected_drop):
@@ -167,11 +168,35 @@ def screen_waivers(
         )
         long_rates.append((value, {pid: minutes for pid, (_, minutes) in qualified.items()}))
     short, long = long_rates
-    scores = (short[0], long[0])
+    actuals_at = capture.recent_captured_at
+    season_rates: dict[str, dict[str, float | None]] = {}
+    if actuals_at and not capture.recent_error and _fresh(actuals_at, now, timedelta(hours=48)):
+        for player in capture.recent_games:
+            totals = player.season_totals or {}
+            games = totals.get("GP", 0)
+            if (
+                player.player_id in players
+                and isfinite(games)
+                and games >= 8
+                and games == int(games)
+            ):
+                season_rates[player.player_id] = {
+                    k: totals[k] / games for k in STAT_KEYS if k in totals
+                }
+    season_value = broad_values(season_rates, capture.categories, capture.teams)
+    scores = (short[0], long[0], season_value)
+    actual_end = actuals_at.astimezone(NEW_YORK).date() if actuals_at else None
+    recovery = {
+        player.player_id
+        for player in capture.recent_games
+        if player.player_id in owned and actual_end and role_recovery_uncertain(player, actual_end)
+    }
 
     projection = {}
     projected_minutes = {}
-    if _fresh(projection_at, now, timedelta(days=7)):
+    # Reviewed preseason evidence can still preserve value. Only fresh projections
+    # participate in the pickup-vs-Keep comparison.
+    if _fresh(projection_at, now, timedelta(days=90)):
         projected = {
             p.id: p.per_game
             for p in projected_capture.players
@@ -184,7 +209,7 @@ def screen_waivers(
         occupied = [score for pid, score in value.items() if pid in owned]
         return median(occupied) if len(occupied) >= max(2, (len(owned) + 1) // 2) else None
 
-    short_median, long_median = (core_value(value) for value in scores)
+    short_median, long_median, season_median = (core_value(value) for value in scores)
     projection_median = core_value(projection)
     candidates = {
         pid: p
@@ -220,26 +245,35 @@ def screen_waivers(
         minutes30 = long[1].get(pid)
         forecast_minutes = projected_minutes.get(pid)
         forecast_value = projection.get(pid)
-        if share is not None and share >= CORE_DEMAND:
+        if p.espn_droppable is False and capture.waiver.uses_undroppable_list is not False:
+            review = DropReview("protected", "ESPN lists this player as undroppable.", share)
+        elif share is not None and share >= CORE_DEMAND:
             review = DropReview(
                 "protected", "High ESPN-wide roster demand. Preserve trade value.", share
             )
+        elif pid in recovery:
+            review = DropReview(
+                "hold",
+                "Recent minutes after an appearance gap leave the return to role uncertain.",
+                share,
+            )
+        elif (
+            forecast_value is not None
+            and projection_median is not None
+            and forecast_value > projection_median
+        ) or (
+            forecast_minutes is not None
+            and isfinite(forecast_minutes)
+            and forecast_minutes >= CORE_MINUTES
+        ):
+            review = DropReview("protected", "Saved season projection supports holding.", share)
         elif (
             (
                 minutes15 is not None
                 and minutes30 is not None
                 and min(minutes15, minutes30) >= CORE_MINUTES
             )
-            or (
-                forecast_minutes is not None
-                and isfinite(forecast_minutes)
-                and forecast_minutes >= CORE_MINUTES
-            )
-            or (
-                forecast_value is not None
-                and projection_median is not None
-                and forecast_value > projection_median
-            )
+            or (season_median is not None and season_value.get(pid, -1) > season_median)
             or (
                 short_median is not None
                 and long_median is not None
@@ -259,6 +293,7 @@ def screen_waivers(
         elif (
             short_median is None
             or long_median is None
+            or season_median is None
             or any(pid not in values for values in scores)
         ):
             review = DropReview("hold", MISSING_RATES, share)
@@ -292,4 +327,5 @@ def screen_waivers(
             }
             positions_to_keep[pid] = set(p.positions) - other_positions
 
-    return WaiverScreen(drops, candidates, scores, projection, positions_to_keep, now)
+    fresh_projection = projection if _fresh(projection_at, now, timedelta(days=7)) else {}
+    return WaiverScreen(drops, candidates, scores, fresh_projection, positions_to_keep, now)

@@ -1,10 +1,13 @@
 """Broad per-played-game roto value within an explicitly covered player population."""
 
 from bisect import bisect_left, bisect_right
+from datetime import date
 from math import isfinite
+from statistics import mean
 
 from fantasy_ai.domain.history.models import Category
 from fantasy_ai.domain.season.models import STAT_KEYS, SeasonTeam
+from fantasy_ai.domain.season.research import NEW_YORK, PlayerGame, PlayerGameHistory
 
 
 def broad_values(
@@ -71,3 +74,34 @@ def broad_values(
         / len(categories)
         for player_id, row in profiles.items()
     }
+
+
+def role_recovery_uncertain(history: PlayerGameHistory, end: date) -> bool:
+    """An observed appearance gap can make current minutes a poor tenure-value baseline."""
+    if not history.complete:
+        return False
+    games = sorted(
+        (game for game in history.games if game.played_at.astimezone(NEW_YORK).date() <= end),
+        key=lambda game: game.played_at,
+    )
+
+    def average_minutes(sample: list[PlayerGame]) -> float | None:
+        minutes = [game.values.get("MIN") for game in sample]
+        if not minutes or any(value is None or not isfinite(value) for value in minutes):
+            return None
+        return mean(value for value in minutes if value is not None)
+
+    for offset in range(len(games) - 1, 1, -1):
+        before, after = games[offset - 1 : offset + 1]
+        previous = before.played_at.astimezone(NEW_YORK).date()
+        returned = after.played_at.astimezone(NEW_YORK).date()
+        if (end - returned).days > 30:
+            break
+        if (returned - previous).days < 14:
+            continue
+        baseline = average_minutes(games[max(0, offset - 5) : offset])
+        recent = average_minutes(games[max(offset, len(games) - 4) :])
+        return (
+            len(games) - offset < 4 or baseline is None or recent is None or recent < baseline - 4
+        )
+    return False

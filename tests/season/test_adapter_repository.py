@@ -199,6 +199,20 @@ def test_roster_ownership_overrides_conflicting_free_agent_or_waiver_status(stat
     assert any("Ownership changed" in message for message in capture.messages)
 
 
+def test_explicit_espn_droppable_and_league_setting_remain_separate() -> None:
+    data = payloads()
+    data[ESPNView.SETTINGS.value]["settings"]["rosterSettings"]["isUsingUndroppableList"] = True
+    roster = data[ESPNView.ROSTERS.value]["teams"][0]["roster"]["entries"][0]["playerPoolEntry"]
+    roster["player"]["droppable"] = False
+    data["kona_player_info"]["players"][0]["player"]["droppable"] = "false"
+    capture, _ = read_capture(data)
+    assert capture.waiver.uses_undroppable_list is True
+    assert {p.id: p.espn_droppable for p in capture.players} == {
+        "espn:player:901": False,
+        "espn:player:902": None,
+    }
+
+
 def test_declared_team_count_mismatch_withholds_derived_standings() -> None:
     data = payloads(declared_teams=3)
     capture, _ = read_capture(data)

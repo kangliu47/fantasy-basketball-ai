@@ -139,6 +139,7 @@ def test_parser_requires_official_matching_event_and_gp_coverage() -> None:
     h = parse_history(p, 2027, PICKUP, official, NOW - timedelta(days=61))
     assert h.complete and len(h.games) == 1 and h.games[0].values["PTS"] == 15
     assert h.games[0].values["MIN"] == 25
+    assert h.season_totals is not None and h.season_totals["GP"] == 2
     duplicate = {**p, "stats": p["stats"] + [p["stats"][1]]}
     assert not parse_history(duplicate, 2027, PICKUP, official, NOW - timedelta(days=61)).complete
     p["stats"][0]["stats"]["42"] = 50
