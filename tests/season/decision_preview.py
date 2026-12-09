@@ -27,7 +27,7 @@ from fantasy_ai.interfaces.http.api import create_api
 from tests.fakes import fake_service
 from tests.season.decision_fixture import SELECTION, Mode, fixture
 
-MODES: tuple[Mode, ...] = ("current", "single", "partial", "stale", "empty")
+MODES: tuple[Mode, ...] = ("current", "single", "partial", "stale", "empty", "close-lead")
 
 
 @dataclass(frozen=True)

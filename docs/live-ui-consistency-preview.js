@@ -1,36 +1,140 @@
 const get = (id) => document.getElementById(id);
 
 const players = {
-  ellis: { name: 'Morgan Ellis', positions: 'SF / PF', status: 'On waivers', market: '+2.4 pp', fit: '+4.2 BLK · −2.1 AST' },
-  reed: { name: 'Jordan Reed', positions: 'PG / SG', status: 'Free agent', market: '+1.7 pp', fit: '+3.6 AST · −0.8 REB' },
-  wells: { name: 'Cameron Wells', positions: 'SF', status: 'Free agent', market: '+1.1 pp', fit: '+2.4 STL · −0.6 BLK' },
-  lane: { name: 'Harper Lane', positions: 'SG / SF', status: 'Free agent', market: '+0.9 pp', fit: '+1.5 STL · −1.0 AST' },
-  moss: { name: 'Riley Moss', positions: 'PF / C', status: 'Active' },
-  stone: { name: 'Devon Stone', positions: 'SF / PF', status: 'Out' },
-  rivera: { name: 'Casey Rivera', positions: 'PG / SG', status: 'Day-to-day' },
-  quinn: { name: 'Jordan Quinn', positions: 'SG / SF', status: 'Active' },
-  rogers: { name: 'Reese Rogers', positions: 'C', status: 'Active' },
+  ellis: {"name": "Morgan Ellis", "positions": "SF / PF", "status": "On waivers", "market": "Trend unavailable"},
+  reed: {"name": "Casey Reed", "positions": "PG / SG", "status": "Free agent", "market": "Trend unavailable"},
+  wells: {"name": "Drew Wells", "positions": "SF / PF", "status": "Free agent", "market": "Trend unavailable"},
+  bell: {"name": "Micah Bell", "positions": "SF / PF", "status": "Free agent", "market": "Trend unavailable"},
+  moss: {"name": "Riley Moss", "positions": "PG / SG", "status": "Active"},
+  stone: {"name": "Devon Stone", "positions": "PF / C", "status": "Active"},
+  lane: {"name": "Avery Lane", "positions": "SF / PF", "status": "Out"},
+  naz: {"name": "Naz Reid (synthetic)", "positions": "PF / C", "status": "Active"},
+  taylor: { name: 'Lee Taylor', positions: 'SF / PF', status: 'Free agent', market: 'Trend unavailable' },
+  guard: {"name": "Synthetic guard", "positions": "PG / SG", "status": "Active"},
 };
-const roster = ['moss', 'stone', 'rivera', 'quinn', 'rogers'];
+const roster = ['moss', 'stone', 'lane', 'naz', 'guard'];
 const views = {
   today: 'Today', roster: 'My roster', waivers: 'Waivers', shortlist: 'Waiver alternatives',
   trade: 'Compare a trade', compare: 'Compare moves', standings: 'League standings',
   player: 'Player evidence', search: 'Player search', connection: 'Data & connection',
 };
 const nearbyTeams = [
-  { name: 'River City', points: 65, ranks: [3, 4, 2, 5, 7, 4], values: [165, 415, 771, 1492, '80.3%', '48.8%'] },
-  { name: 'East Court', points: 60, ranks: [5, 7, 3, 2, 4, 7], values: [148, 400, 742, 1581, '82.1%', '47.6%'] },
-  { name: 'North Loop Owls', points: 58.5, ranks: [6, 8, 4, 3, 5, 9], values: [147, 397, 731, 1508, '81.2%', '47.1%'], mine: true },
-  { name: 'Uptown', points: 54, ranks: [7, 9, 5, 4, 9, 11], values: [144, 387, 729, 1502, '77.8%', '46.5%'] },
-  { name: 'Southside', points: 51.5, ranks: [10, 6, 9, 8, 3, 6], values: [136, 412, 690, 1386, '82.7%', '47.9%'] },
+  {"name": "Synthetic Club 6", "points": 96.0, "ranks": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0], "values": [88.0, 102.0, 390.0, 552.0, "83.06%", "50.61%"]},
+  {"name": "Synthetic Club 5", "points": 88.0, "ranks": [2.0, 2.0, 2.0, 2.0, 2.0, 2.0], "values": [85.0, 100.0, 375.0, 535.0, "82.51%", "50.21%"]},
+  {"name": "Synthetic Club 4", "points": 80.0, "ranks": [3.0, 3.0, 3.0, 3.0, 3.0, 3.0], "values": [82.0, 98.0, 360.0, 518.0, "81.96%", "49.81%"]},
+  {"name": "Synthetic Club 3", "points": 72.0, "ranks": [4.0, 4.0, 4.0, 4.0, 4.0, 4.0], "values": [79.0, 96.0, 345.0, 501.0, "81.41%", "49.41%"]},
+  {"name": "Synthetic Club 2", "points": 64.0, "ranks": [5.0, 5.0, 5.0, 5.0, 5.0, 5.0], "values": [76.0, 94.0, 330.0, 484.0, "80.86%", "49.01%"]},
+  {"name": "Synthetic Club 1", "points": 56.0, "ranks": [6.0, 6.0, 6.0, 6.0, 6.0, 6.0], "values": [73.0, 92.0, 315.0, 467.0, "80.31%", "48.61%"]},
+  {"name": "Synthetic River City", "points": 48.0, "ranks": [7.0, 7.0, 7.0, 7.0, 7.0, 7.0], "values": [70.0, 90.0, 300.0, 450.0, "79.76%", "48.21%"], "mine": true},
+  {"name": "Synthetic Club 7", "points": 40.0, "ranks": [8.0, 8.0, 8.0, 8.0, 8.0, 8.0], "values": [63.0, 80.0, 298.0, 435.0, "79.51%", "47.91%"]},
+  {"name": "Synthetic Club 8", "points": 32.0, "ranks": [9.0, 9.0, 9.0, 9.0, 9.0, 9.0], "values": [56.0, 70.0, 296.0, 420.0, "79.26%", "47.61%"]},
+  {"name": "Synthetic Club 9", "points": 24.0, "ranks": [10.0, 10.0, 10.0, 10.0, 10.0, 10.0], "values": [49.0, 60.0, 294.0, 405.0, "79.01%", "47.31%"]},
+  {"name": "Synthetic Club 10", "points": 16.0, "ranks": [11.0, 11.0, 11.0, 11.0, 11.0, 11.0], "values": [42.0, 50.0, 292.0, 390.0, "78.76%", "47.01%"]},
+  {"name": "Synthetic Club 11", "points": 8.0, "ranks": [12.0, 12.0, 12.0, 12.0, 12.0, 12.0], "values": [35.0, 40.0, 290.0, 375.0, "78.51%", "46.71%"]},
 ];
 const stats = ['BLK', 'STL', 'AST', 'REB', 'FT%', 'FG%'];
-const lensOrder = { overall: ['ellis', 'reed', 'wells'], defense: ['ellis', 'wells'], assists: ['reed', 'ellis'], injury: ['wells'] };
+const trend = [
+  { date: '2026-12-05', label: 'Dec 5', points: 41.5 },
+  { date: '2026-12-06', label: 'Dec 6', points: null },
+  { date: '2026-12-07', label: 'Dec 7', points: 42.5 },
+  { date: '2026-12-08', label: 'Dec 8', points: 48 },
+];
+const categoryGaps = [
+  { code: 'STL', name: 'Steals', chase: 2, lead: 10 },
+  { code: 'BLK', name: 'Blocks', chase: 3, lead: 7 },
+  { code: 'AST', name: 'Assists', chase: 15, lead: 2, atRisk: true },
+];
+const holdReason = 'Ellis for Moss · +4.2 BLK, −2.4 AST. Three starts each · 2-assist lead at risk.';
 const state = { view: 'today', parent: 'today', landscapeOrigin: 'today', lens: 'overall', order: 'trending', category: 'BLK', approach: 'Balanced', focus: new Set(), key: 'ellis', expanded: false };
 const pressed = (selector, key, value) => {
   document.querySelectorAll(selector).forEach((item) => item.setAttribute('aria-pressed', String(item.dataset[key] === value)));
 };
 const selectValue = (id, value) => { get(id).value = value; };
+
+function drawTrend(canvas) {
+  const { width, height } = canvas.getBoundingClientRect();
+  if (!width || !height) return;
+  const scale = window.devicePixelRatio || 1;
+  canvas.width = Math.round(width * scale);
+  canvas.height = Math.round(height * scale);
+  const ctx = canvas.getContext('2d');
+  ctx.scale(scale, scale);
+  const theme = getComputedStyle(canvas);
+  const ink = theme.getPropertyValue('--showcase-green-strong');
+  const grid = theme.getPropertyValue('--showcase-line');
+  const values = trend.flatMap(({ points }) => points === null ? [] : [points]);
+  const low = Math.floor(Math.min(...values) / 5) * 5;
+  const high = Math.max(low + 5, Math.ceil(Math.max(...values) / 5) * 5);
+  const gutter = 28;
+  const top = 12;
+  const bottom = height - 9;
+  const step = (width - gutter) / trend.length;
+  const xAt = (index) => gutter + (index + 0.5) * step;
+  const yAt = (points) => bottom - (points - low) / (high - low) * (bottom - top);
+
+  ctx.font = '13px ' + theme.getPropertyValue('--showcase-font');
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = theme.getPropertyValue('--text-muted');
+  ctx.strokeStyle = grid;
+  ctx.lineWidth = 1;
+  for (let value = low; value <= high; value += 5) {
+    const y = yAt(value);
+    ctx.fillText(value, 1, y);
+    ctx.beginPath();
+    ctx.moveTo(gutter, y);
+    ctx.lineTo(width, y);
+    ctx.stroke();
+  }
+
+  ctx.strokeStyle = theme.getPropertyValue('--control-line');
+  ctx.setLineDash([3, 4]);
+  trend.forEach(({ points }, index) => {
+    if (points !== null) return;
+    ctx.beginPath();
+    ctx.moveTo(xAt(index), top);
+    ctx.lineTo(xAt(index), bottom);
+    ctx.stroke();
+  });
+
+  ctx.setLineDash([]);
+  ctx.strokeStyle = ink;
+  ctx.fillStyle = ink;
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  trend.forEach(({ points }, index) => {
+    if (points === null) return;
+    if (index === 0 || trend[index - 1].points === null) ctx.moveTo(xAt(index), yAt(points));
+    else ctx.lineTo(xAt(index), yAt(points));
+  });
+  ctx.stroke();
+
+  trend.forEach(({ points }, index) => {
+    if (points === null) return;
+    ctx.beginPath();
+    ctx.arc(xAt(index), yAt(points), 4, 0, Math.PI * 2);
+    ctx.fill();
+  });
+}
+
+function renderTodayCharts() {
+  document.querySelector('.trend-days').innerHTML = trend.map(({ date, label, points }) =>
+    '<li><time datetime="' + date + '">' + label + '</time>' +
+    (points === null ? '<span class="missing">Missing</span>' : '<span class="visually-hidden">' + points + ' roto points</span>') +
+    '</li>').join('');
+  const max = 15;
+  const bar = (side, value) => '<span class="gap-side ' + side + '" aria-hidden="true"><i class="gap-bar" style="--length:' + (100 * value / max) + '%"></i></span>';
+  document.querySelector('.gap-rows').innerHTML = categoryGaps.map(({ code, name, chase, lead, atRisk }) =>
+    '<li' + (atRisk ? ' class="at-risk"' : '') + '><abbr title="' + name + '">' + code +
+    '</abbr><span class="gap-amount"><span class="visually-hidden">To tie above: </span>' + chase +
+    '</span><span class="gap-track">' + bar('chase', chase) + bar('lead', lead) +
+    '</span><span class="gap-amount lead-amount"><span class="visually-hidden">Lead below: </span>' +
+    lead + (atRisk ? '<span class="visually-hidden">, at risk in the checked swap</span>' : '') + '</span></li>').join('');
+  document.querySelectorAll('.gap-scale span').forEach((tick, index) => {
+    tick.style.setProperty('--position', 100 * index / 6 + '%');
+  });
+  const canvas = get('roto-trend');
+  new ResizeObserver(() => drawTrend(canvas)).observe(canvas);
+}
 
 function chooseView(view, { focus = true } = {}) {
   state.view = view;
@@ -43,7 +147,7 @@ function chooseView(view, { focus = true } = {}) {
     else button.removeAttribute('aria-current');
   });
   const back = get('back');
-  const parent = { shortlist: 'today', trade: 'shortlist', standings: state.landscapeOrigin, player: state.parent, compare: state.parent === 'shortlist' ? 'shortlist' : null }[view];
+  const parent = { shortlist: 'today', trade: 'shortlist', standings: state.landscapeOrigin, player: state.parent, compare: state.parent === 'player' ? 'player' : null }[view];
   back.hidden = !parent;
   back.dataset.view = parent || '';
   back.textContent = parent ? '← Back to ' + (parent === 'shortlist' ? 'ranked swaps' : views[parent]) : '';
@@ -68,15 +172,15 @@ function renderEvidence() {
   }[mode];
   const showView = mode === 'ready' || (mode === 'stale' && ['today', 'roster', 'standings', 'player'].includes(state.view)) || state.view === 'connection';
   get(state.view).hidden = !showView;
-  get('today-action').textContent = mode === 'stale' ? 'Recheck league data before acting' : 'Consider Ellis for Moss';
+  get('today-action').textContent = mode === 'stale' ? 'Recheck league data before acting' : 'Hold on the checked swaps';
   get('today-outlook').textContent = mode === 'stale'
     ? 'Ranked swap suggestions need current ownership evidence.'
-    : '+4.2 blocks versus Keep. Cost −2.1 assists. Verify usable starts and claim timing before acting.';
+    : holdReason;
   const todayAction = get('today').querySelector('.primary');
   todayAction.textContent = mode === 'stale' ? 'Data & connection' : 'Review ranked waiver swaps';
   todayAction.dataset.view = mode === 'stale' ? 'connection' : 'shortlist';
   get('evidence').hidden = mode === 'empty' || mode === 'error';
-  get('evidence').textContent = 'North Loop League · Dec 8, 7:40 PM ET · ' + (mode === 'stale' ? 'Saved evidence is stale' : 'Saved offline · Partial player pool');
+  get('evidence').textContent = 'Synthetic River City · League saved Dec 8 · ' + (mode === 'stale' ? 'Saved evidence is stale' : 'Complete player pool');
   feedback.hidden = showView;
   feedback.className = 'showcase-card narrow';
   feedback.replaceChildren();
@@ -105,27 +209,23 @@ function renderWaivers() {
     ? state.approach + ' · Last ' + get('actuals').value + ' days of ESPN actuals' + (focus ? ' · Focus ' + focus : '')
     : 'ESPN roster-share change over seven days · percentage points';
   const entered = get('waiver-filter').value.trim().toLowerCase();
-  const keys = fit ? ['ellis', 'wells', 'reed', 'lane'] : ['ellis', 'reed', 'wells', 'lane'];
+  const keys = fit ? ['bell', 'ellis', 'taylor', 'reed'] : ['ellis', 'reed', 'wells', 'bell'];
   const matching = keys.filter((key) => players[key].name.toLowerCase().includes(entered));
   get('show-targets').hidden = matching.length <= 3;
   get('show-targets').textContent = state.expanded ? 'Show shortlist' : 'All targets';
+  const fitNotes = { bell: 'Supports PTS + REB', ellis: 'Supports PTS + BLK', taylor: 'Supports PTS + REB', reed: 'Review category fit' };
   get('waiver-players').innerHTML = matching.slice(0, state.expanded ? 4 : 3).map((key) => {
     const player = players[key];
     return '<li><div><button class="quiet" data-player="' + key + '">' + player.name + '</button><p class="meta">' +
       player.positions + ' · ' + player.status + '</p></div><div class="effects">' +
-      (fit ? player.fit : player.market) + '</div></li>';
+      (fit ? fitNotes[key] : player.market) + '</div></li>';
   }).join('') || '<li>No saved players match.</li>';
 }
 
 function renderShortlist() {
   pressed('[data-lens]', 'lens', state.lens);
-  get('ranked-players').innerHTML = lensOrder[state.lens].map((key) => {
-    const player = players[key];
-    return '<li><h2>' + player.name + ' for Riley Moss</h2><p class="meta">' + player.positions + ' · ' +
-      player.status + '</p><p class="effects"><strong>' + player.fit + '</strong> versus Keep</p>' +
-      '<p class="meta">Hold while usable starts or eligibility are unverified.</p>' +
-      '<button class="showcase-button" data-pair="' + key + '">Compare this swap</button></li>';
-  }).join('');
+  get('ranked-players').innerHTML = '<li><h2>No screened swap clears this lens</h2>' +
+    '<p class="meta">Keep the current roster under the default starts. Use Compare moves to test an exact pair.</p></li>';
 }
 
 function renderStandings() {
@@ -148,16 +248,14 @@ function openPlayer(key) {
   chooseView('player');
 }
 
-function openPair(key, fromShortlist) {
-  state.parent = fromShortlist ? 'shortlist' : state.parent;
+function openPair(key) {
   selectValue('pickup', roster.includes(key) ? '' : players[key].name);
-  selectValue('drop', roster.includes(key) ? players[key].name : fromShortlist ? players.moss.name : '');
-  selectValue('pair-horizon', fromShortlist ? 'week' : 'game');
+  selectValue('drop', roster.includes(key) ? players[key].name : '');
+  selectValue('pair-horizon', 'game');
   selectValue('pickup-starts', '3');
   selectValue('keep-starts', '3');
   updatePair();
   chooseView('compare');
-  if (fromShortlist) get('pair-form').requestSubmit();
 }
 
 function updatePair() {
@@ -188,7 +286,7 @@ function closeSearch() {
 document.addEventListener('click', (event) => {
   const button = event.target.closest('button');
   if (!button) return;
-  const { view, order, lens, stat, player, pair, approach, focus, external } = button.dataset;
+  const { view, order, lens, stat, player, approach, focus, external } = button.dataset;
   if (view) {
     if (view === 'standings') state.landscapeOrigin = state.view;
     if (view === 'compare' && button.closest('nav')) {
@@ -219,7 +317,6 @@ document.addEventListener('click', (event) => {
     });
     renderWaivers();
   } else if (player) openPlayer(player);
-  else if (pair) openPair(pair, true);
   else if (external) {
     get('more').open = false;
     get('demo-message').hidden = false;
@@ -261,7 +358,7 @@ get('rank-focused').addEventListener('click', () => {
   state.order = 'fit';
   chooseView('waivers');
 });
-get('player-compare').addEventListener('click', () => openPair(state.key, false));
+get('player-compare').addEventListener('click', () => openPair(state.key));
 get('show-targets').addEventListener('click', () => {
   state.expanded = !state.expanded;
   renderWaivers();
@@ -281,15 +378,17 @@ get('pair-form').addEventListener('submit', (event) => {
   const weekly = get('pair-horizon').value === 'week';
   const pickupStarts = weekly ? Number(get('pickup-starts').value) : 1;
   const keepStarts = weekly ? Number(get('keep-starts').value) : 1;
-  const addRates = { 'Morgan Ellis': [1.6, .9], 'Jordan Reed': [1, 2.8], 'Cameron Wells': [.9, 1.4] };
-  const keepRates = { 'Riley Moss': [.2, 1.6], 'Devon Stone': [2.3, 2] };
-  const added = addRates[pickup] || [1.2, 1.3];
-  const kept = keepRates[drop] || [.5, 1.7];
+  const addRates = { 'Morgan Ellis': [1.6, 1.6], 'Casey Reed': [.2, 1.6], 'Drew Wells': [.8, 1.6], 'Micah Bell': [.9, 1.6] };
+  const keepRates = { 'Riley Moss': [.2, 2.4], 'Devon Stone': [2.3, 1.5], 'Avery Lane': [.85, 1.4], 'Naz Reid (synthetic)': [2, 4], 'Synthetic guard': [1, 8] };
+  const added = addRates[pickup];
+  const kept = keepRates[drop];
   const change = added.map((rate, index) => (rate * pickupStarts - kept[index] * keepStarts).toFixed(1));
   const signed = (number) => Number(number) > 0 ? '+' + number : number;
-  get('pair-verdict').textContent = Number(change[0]) > 0 ? 'Gain blocks under these assumptions' : 'Hold under these assumptions';
+  const threatensAst = weekly && Number(change[1]) <= -categoryGaps.find(({ code }) => code === 'AST').lead;
+  get('pair-verdict').textContent = threatensAst ? 'Hold · assists lead at risk'
+    : Number(change[0]) > 0 ? 'Gain blocks under these assumptions' : 'Hold under these assumptions';
   get('pair-effects').textContent = pickup + ' for ' + drop + ' · ' + signed(change[0]) + ' BLK · ' + signed(change[1]) + ' AST ' + (weekly ? 'over seven days' : 'per played game');
-  get('pair-details').textContent = 'BLK ' + signed(change[0]) + ' · AST ' + signed(change[1]) + '. Other categories are outside this synthetic example.';
+  get('pair-details').textContent = 'BLK ' + signed(change[0]) + ' · AST ' + signed(change[1]) + (threatensAst ? ' · This reaches the team below in assists.' : '. Other categories are outside this synthetic example.');
   showResult('pair-result');
 });
 get('trade-form').addEventListener('change', updateTrade);
@@ -298,11 +397,11 @@ get('trade-form').addEventListener('submit', (event) => {
   const sent = get('trade-send').value;
   const received = get('trade-receive').value;
   get('trade-summary').textContent = sent + ' for ' + received + ' · labeled example of both team results.';
-  const defaultExample = sent === 'Riley Moss' && received === 'Avery Park' &&
+  const defaultExample = sent === 'Naz Reid (synthetic)' && received === 'OG Anunoby (synthetic)' &&
     [...get('trade-form').querySelectorAll('[data-start]')].every((select) => select.value === '3');
   const sides = defaultExample
-    ? [['North Loop Owls', '+2.7 STL · −3.3 AST', 'Steals +2.7 · Assists −3.3'], ['East Court', '+3.3 AST · −2.7 STL', 'Assists +3.3 · Steals −2.7']]
-    : [['North Loop Owls', 'Synthetic result unavailable for this selection.', ''], ['East Court', 'Synthetic result unavailable for this selection.', '']];
+    ? [["Synthetic River City", "+2.4 STL · −3 AST", "−0.09 pp FG% · +0.20 pp FT% · −3 PTS · −3 AST · −9 REB · −0.3 3PM · +2.4 STL · −3 BLK"], ["Synthetic Club 1", "−2.4 STL · +3 AST", "+0.02 pp FG% · −0.01 pp FT% · +3 PTS · +3 AST · +9 REB · +0.3 3PM · −2.4 STL · +3 BLK"]]
+    : [['Synthetic River City', 'Synthetic result unavailable for this selection.', ''], ['Synthetic Club 1', 'Synthetic result unavailable for this selection.', '']];
   get('trade-teams').innerHTML = sides.map(([team, signal, exact]) => '<div><h3>' + team + '</h3><p class="effects">' + signal + '</p>' +
     (exact ? '<details><summary>All category changes</summary><p>' + exact + '</p></details>' : '') + '</div>').join('');
   showResult('trade-result');
@@ -313,4 +412,5 @@ get('roster-rows').innerHTML = roster.map((key) => {
     '</button></th><td>' + player.positions + '</td><td' +
     (player.status === 'Active' ? '' : ' class="status-risk"') + '>' + player.status + '</td></tr>';
 }).join('');
+renderTodayCharts();
 chooseView('today', { focus: false });

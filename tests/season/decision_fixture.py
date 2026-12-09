@@ -29,12 +29,12 @@ MOSS, STONE, LANE, NAZ, OG, ELLIS, WELLS, INJURED = (
     f"espn:player:{n}" for n in (601, 602, 603, 604, 605, 606, 607, 608)
 )
 KEYS = ("PTS", "REB", "AST", "STL", "BLK", "3PM", "FGM", "FGA", "FTM", "FTA")
-Mode = Literal["current", "stale", "single", "empty", "partial"]
+Mode = Literal["current", "stale", "single", "empty", "partial", "close-lead"]
 
 
 def fixture(now: datetime, mode: Mode = "current") -> tuple[SavedSeason, InjuryHistory]:
     at = now - (timedelta(hours=2) if mode == "stale" else timedelta(seconds=5))
-    specs = (
+    specs: tuple[tuple[str, str, tuple[str, ...], str | None, tuple[float, ...]], ...] = (
         (MOSS, "Riley Moss", ("PG", "SG"), OWNER, (9, 3, 2.4, 0.6, 0.2, 1.2, 3.1, 7, 1.8, 2)),
         (STONE, "Devon Stone", ("PF", "C"), OWNER, (12, 8, 1.5, 0.5, 2.3, 0.3, 4.7, 8, 2.3, 3)),
         (LANE, "Avery Lane", ("SF", "PF"), OWNER, (12, 4, 1.4, 0.7, 0.85, 1.6, 4.1, 9, 2.2, 3.1)),
@@ -119,6 +119,14 @@ def fixture(now: datetime, mode: Mode = "current") -> tuple[SavedSeason, InjuryH
             (12, 5, 3.3, 1.2, 0.8, 1.4, 4.8, 9.6, 1, 1.1),
         ),
     )
+    if mode == "close-lead":
+        # Every available player would give up the two-assist cushion in a Moss swap.
+        specs = tuple(
+            (pid, name, positions, owner, (*rates[:2], min(rates[2], 1.6), *rates[3:]))
+            if owner is None
+            else (pid, name, positions, owner, rates)
+            for pid, name, positions, owner, rates in specs
+        )
     players = tuple(
         SeasonPlayer(
             player_id,
@@ -171,7 +179,7 @@ def fixture(now: datetime, mode: Mode = "current") -> tuple[SavedSeason, InjuryH
             for stat, higher, lower in (
                 ("PTS", 38, 24),
                 ("REB", 17, 15),
-                ("AST", 15, 5),
+                ("AST", 15, 2 if mode == "close-lead" else 5),
                 ("STL", 2, 10),
                 ("BLK", 3, 7),
                 ("3PM", 12, 8),
@@ -218,7 +226,8 @@ def fixture(now: datetime, mode: Mode = "current") -> tuple[SavedSeason, InjuryH
         daily_observation = replace(observation, captured_at=morning, scoring_period=60 - days_ago)
         own = daily_observation.teams[0]
         if days_ago:
-            own = replace(own, values={**own.values, "STL": 69.0, "BLK": 62.0, "AST": 294.0})
+            assists = 292.0 if mode == "close-lead" and days_ago == 3 else 294.0
+            own = replace(own, values={**own.values, "STL": 69.0, "BLK": 62.0, "AST": assists})
             daily_observation = replace(
                 daily_observation, teams=(own, *daily_observation.teams[1:])
             )
@@ -240,7 +249,11 @@ def fixture(now: datetime, mode: Mode = "current") -> tuple[SavedSeason, InjuryH
         assert result is not None
         return result
 
-    days = (daily(0),) if mode == "single" else (daily(2), daily(0))
+    days: tuple[DailyStandings, ...]
+    if mode == "close-lead":
+        days = (daily(3), daily(1), daily(0))
+    else:
+        days = (daily(0),) if mode == "single" else (daily(2), daily(0))
     saved = SavedSeason(
         (observation,) if mode != "empty" else (),
         SeasonPreferences(1, OWNER, False),

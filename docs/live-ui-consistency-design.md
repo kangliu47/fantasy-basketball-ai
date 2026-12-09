@@ -4,13 +4,22 @@
 
 Open the [interactive mock](live-ui-consistency-preview.html) in Chrome. It uses synthetic data and the shared `fantasy-analytics-v1` theme. Review it at 1440×900 and 390×844 before applying the design to Angular.
 
+## December 8 follow-up · Today charts and close-lead Hold
+
+Use the synthetic `close-lead` scenario with the Angular build at `ccc1352` for the before captures. Start the loopback fixture server with `PYTHONPATH=src python -m tests.season.decision_preview --port 8824` and open `/?mode=close-lead`. The HTML mock records the same December 8 evidence. Today uses the same rank, dates, category gaps, injury report and Hold outcome. Standings, roster, the featured Team fit rows and trade player selections also come from that fixture. The mock abbreviates some supporting labels and values.
+
+- **Trend.** Plot 41.5 on Dec 5, no point on Dec 6, 42.5 on Dec 7 and 48 on Dec 8. The dashed guide and “Missing” mark the unsaved date. Join only consecutive observations. Label the vertical scale in roto points and provide each exact reading in the accessible date list. The +5.5 change is Dec 7 to Dec 8.
+- **Gaps.** Put the distance to tie the team above on the left and the lead over the team below on the right. Both halves use the same 0–15 count scale. Show the value on each side and use risk color for the 2-assist lead. Show the saved FT% lead separately in percentage points.
+- **Hold.** Ellis for Moss gains 4.2 blocks and costs 2.4 assists over three starts each. The assists loss meets the released lead guard, so the scenario holds. The synthetic selection supplies no automatic ranked swaps. Exact comparisons and the two-team trade stay available through the existing entry points.
+- **Layout.** At desktop width, use two columns for the charts and an aligned second row for the Hold and roster evidence. At 390 px, stack the evidence in reading order with the ranked-swaps action visible in the initial viewport.
+
 ## What the audit found
 
 The December 8 loopback app was opened at its normal launcher URL. Today, Waivers, the trade from ranked swaps, League standings, My roster, and the More menu were captured at both widths, with writes and external requests blocked. Live captures stay in local audit storage.
 
 | View | Production observation | Proposed treatment |
 | --- | --- | --- |
-| Today | The 40 px page title competes with the daily decision. Multiple near-identical sizes, dense colored date and gap chips, and separated evidence lines make the 390 px entry feel busy. | One evidence line or wrap, an unboxed date strip, and one white decision surface split by a divider. The rank and proposed action retain visual priority. |
+| Today | The 40 px page title competes with the daily decision. Multiple near-identical sizes, dense colored date and gap chips, and separated evidence lines make the 390 px entry feel busy. | One evidence line, a compact dated sparkline and a scaled category-gap chart. Group the evidence and the Hold decision in one white surface. |
 | Waivers | The player list, links and disclosure controls use different densities. Each nearby category is tinted inside a separate rounded block nested in a card. | Keep Trending, Team fit and ranking options. Use scan rows and a single category-gap panel with dividers. |
 | Trade | The page title describes waiver alternatives. Player selects and four start assumptions flow in one wrapping row. | Use a trade title and a return to the shortlist. Keep both player selects prominent, summarize the scenario and expand its four editable assumptions. Present the two teams together. |
 | Standings | The heatmap compresses names and ranks to roughly 9–11 px on a phone. The selected team's rank and color cues are harder to read. | Use a labeled, scrollable heatmap with readable rank text and aligned numerals. Keep exact values and pickup-scenario controls available. |
@@ -32,9 +41,9 @@ The December 8 loopback app was opened at its normal launcher URL. Today, Waiver
 
 ## Review path
 
-1. Open Today. Locate the saved rank, missing Dec 6 sample, nearby gaps, leading swap and reported Out status.
-2. Open ranked swaps. Choose **Steals & blocks**, compare Ellis for Moss and switch the drop to Devon Stone. Return to the same lens.
-3. Under ranked swaps, open **Compare a trade**, choose Riley Moss and Avery Park, then compare. Review both teams and expand the seven-day starts.
+1. Open Today. Locate the saved rank, missing Dec 6 sample, category gaps, Hold decision and Avery Lane’s reported Out status.
+2. Open ranked swaps and choose **Steals & blocks**. Confirm it withholds a recommendation. Use **Compare moves** to compare Ellis for Moss over seven days with three starts each. Verify the assists lead warning, then switch the drop to Devon Stone.
+3. Under ranked swaps, open **Compare a trade**. Choose synthetic Naz Reid and synthetic OG Anunoby, then compare. Review both teams and expand the seven-day starts.
 4. Open Waivers, switch Trending and Team fit, then visit League standings and choose a category. At 390 px, scroll inside the ranks table to see additional categories. Open My roster and inspect a player.
 5. Open More, dismiss it with Escape, and use Search to find Devon Stone. Use the mock footer to inspect stale, empty and error states.
 

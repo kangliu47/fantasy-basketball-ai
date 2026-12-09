@@ -45,39 +45,52 @@
     <div class="page-heading">
       <button id="back" class="quiet" hidden></button>
       <h1 id="page-title" class="showcase-title" tabindex="-1">Today</h1>
-      <p class="meta" id="evidence">North Loop League · Dec 8, 7:40 PM ET · Saved offline · Partial player pool</p>
+      <p class="meta" id="evidence">Synthetic River City · League saved Dec 8 · Complete player pool</p>
     </div>
     <div id="feedback" hidden></div>
 
-    <div id="today" class="view narrow">
+    <div id="today" class="view">
       <div class="showcase-card today-summary">
-        <section aria-labelledby="what-changed">
-          <header class="line">
-            <h2 id="what-changed">What changed</h2>
-            <button class="quiet" data-view="standings">League standings</button>
-          </header>
-          <p class="score"><strong>#7 of 12</strong> · 58.5 roto points</p>
-          <p><strong>+4 roto points</strong> since Dec 5 · +2 STL, +1 BLK, +1 AST</p>
-          <dl class="trend" aria-label="Recent saved roto points">
-            <div><dt>Dec 5</dt><dd>54.5</dd></div>
-            <div><dt>Dec 6</dt><dd>Missing</dd></div>
-            <div><dt>Dec 7</dt><dd>57.5</dd></div>
-            <div><dt>Dec 8</dt><dd>58.5</dd></div>
-          </dl>
-          <dl class="gaps"><div><dt>Chase</dt><dd>3 steals or 1 block to tie</dd></div><div><dt>Defend</dt><dd>2 assists ahead</dd></div></dl>
-        </section>
-        <section aria-labelledby="today-action">
-          <h2 id="today-action">Consider Ellis for Moss</h2>
-          <p id="today-outlook">+4.2 blocks versus Keep. Cost −2.1 assists. Verify usable starts and claim timing before acting.</p>
-          <button class="showcase-button primary" data-view="shortlist">Review ranked waiver swaps</button>
-          <p class="meta timing">Saved waiver processing Dec 9, 11:00 AM ET. Claim cutoff unverified.</p>
-        </section>
+        <div class="today-grid">
+          <section aria-labelledby="what-changed">
+            <header class="line">
+              <h2 id="what-changed">What changed</h2>
+              <button class="quiet" data-view="standings">League standings</button>
+            </header>
+            <p class="score"><strong>#7 of 12</strong> · 48 roto points</p>
+            <p class="change"><strong>+5.5 roto points</strong> since Dec 7</p>
+            <figure class="trend">
+              <figcaption>Roto points by day</figcaption>
+              <canvas id="roto-trend" aria-hidden="true"></canvas>
+              <ol class="trend-days" aria-label="Saved roto points by date"></ol>
+            </figure>
+            <p class="meta attribution">+2.5 AST · +2 STL · +1 BLK</p>
+          </section>
+          <section class="category-gaps" aria-labelledby="today-gaps-heading">
+            <h2 id="today-gaps-heading">Category gaps</h2>
+            <figure class="gap-chart">
+              <figcaption class="meta">Counted stats · 0 means a tie</figcaption>
+              <div class="gap-directions" aria-hidden="true"><span>To tie above</span><span>Lead below</span></div>
+              <ul class="gap-rows"></ul>
+              <div class="gap-scale meta" aria-hidden="true"><span>15</span><span>10</span><span>5</span><span>0</span><span>5</span><span>10</span><span>15</span></div>
+            </figure>
+            <p class="meta ratio-lead">FT% lead is 0.25 percentage points.</p>
+          </section>
+        </div>
+        <div class="today-grid today-followup">
+          <section aria-labelledby="today-action">
+            <h2 id="today-action">Hold on the checked swaps</h2>
+            <p id="today-outlook">Ellis for Moss · +4.2 BLK, −2.4 AST. Three starts each · 2-assist lead at risk.</p>
+            <button class="showcase-button primary" data-view="shortlist">Review ranked waiver swaps</button>
+            <p class="meta timing">Saved waiver processing Dec 9, 3:44 PM ET. Claim cutoff unverified.</p>
+          </section>
+          <section class="today-roster" aria-labelledby="roster-evidence">
+            <header class="line"><h2 id="roster-evidence">Roster evidence</h2><button class="quiet" data-view="roster">My roster</button></header>
+            <p><strong>Avery Lane · Out</strong></p>
+            <p class="meta">Check lineup slots. Starting, bench and IR assignments are unknown.</p>
+          </section>
+        </div>
       </div>
-      <section class="roster-note" aria-labelledby="roster-evidence">
-        <header class="line"><h2 id="roster-evidence">Roster evidence</h2><button class="quiet" data-view="roster">My roster</button></header>
-        <p><strong>Devon Stone · Out</strong> <span class="meta">· Saved Dec 8, 3:43 PM ET</span></p>
-        <p class="meta">Check lineup slots. Starting, bench and IR assignments are unknown.</p>
-      </section>
     </div>
 
     <div id="waivers" class="view columns" hidden>
@@ -101,9 +114,9 @@
       <aside class="showcase-card" aria-labelledby="category-gaps">
         <h2 id="category-gaps">Where can I gain ground?</h2>
         <ul class="rows gap-list">
-          <li><div><strong>BLK · Rank 6</strong><p class="meta">1 BLK to tie · 3 ahead</p></div><button class="quiet" data-focus="BLK" aria-pressed="false">Focus on BLK</button></li>
-          <li><div><strong>STL · Rank 8</strong><p class="meta">3 STL to tie · 10 ahead</p></div><button class="quiet" data-focus="STL" aria-pressed="false">Focus on STL</button></li>
-          <li><div><strong>AST · Rank 4</strong><p class="meta">11 AST to tie · 2 ahead</p></div><button class="quiet" data-focus="AST" aria-pressed="false">Focus on AST</button></li>
+          <li><div><strong>AST · Rank 7</strong><p class="meta">15 AST to tie · 2 ahead</p></div><button class="quiet" data-focus="AST" aria-pressed="false">Focus on AST</button></li>
+          <li><div><strong>FT% · Rank 7</strong><p class="meta">0.55 pp to tie · 0.25 pp ahead</p></div><button class="quiet" data-focus="FT%" aria-pressed="false">Focus on FT%</button></li>
+          <li><div><strong>PTS · Rank 7</strong><p class="meta">38 PTS to tie · 24 ahead</p></div><button class="quiet" data-focus="PTS" aria-pressed="false">Focus on PTS</button></li>
         </ul>
         <p class="meta">Current league totals. Opponents will keep scoring.</p>
         <details>
@@ -111,10 +124,10 @@
           <table aria-label="Saved category gaps">
             <thead><tr><th scope="col">Category</th><th scope="col">Rank</th><th scope="col">To tie</th><th scope="col">Ahead</th></tr></thead>
             <tbody>
-              <tr><th scope="row">BLK</th><td>6</td><td>1</td><td>3</td></tr>
-              <tr><th scope="row">STL</th><td>8</td><td>3</td><td>10</td></tr>
-              <tr><th scope="row">AST</th><td>4</td><td>11</td><td>2</td></tr>
-              <tr><th scope="row">FT%</th><td>5</td><td>0.9 pp</td><td>0.9 pp</td></tr>
+              <tr><th scope="row"><button class="quiet" data-focus="BLK" aria-pressed="false" aria-label="Focus on BLK">BLK</button></th><td>7</td><td>3</td><td>7</td></tr>
+              <tr><th scope="row">STL</th><td>7</td><td>2</td><td>10</td></tr>
+              <tr><th scope="row">AST</th><td>7</td><td>15</td><td>2</td></tr>
+              <tr><th scope="row">FT%</th><td>7</td><td>0.55 pp</td><td>0.25 pp</td></tr>
             </tbody>
           </table>
         </details>
@@ -145,13 +158,13 @@
         <p class="meta">Both teams use the same saved rate window and their own category gaps.</p>
         <form id="trade-form">
           <div class="fields player-fields">
-            <label>Player to send <select id="trade-send" required><option value="">Choose a roster player</option><option>Riley Moss</option><option>Devon Stone</option></select></label>
-            <label>Player to receive <select id="trade-receive" required><option value="">Choose an opponent’s player</option><option>Avery Park</option><option>Jalen Cruz</option></select></label>
+            <label>Player to send <select id="trade-send" required><option value="">Choose a roster player</option><option>Riley Moss</option><option>Naz Reid (synthetic)</option></select></label>
+            <label>Player to receive <select id="trade-receive" required><option value="">Choose an opponent’s player</option><option>OG Anunoby (synthetic)</option></select></label>
           </div>
           <details>
             <summary>Seven-day starts <span class="meta" id="trade-assumptions">· 3 per player on each branch</span></summary>
             <div class="fields player-fields">
-              <label >Send starts after trade <select id="send-traded" data-start></select></label>
+              <label>Send starts after trade <select id="send-traded" data-start></select></label>
               <label>Send starts if kept <select id="send-kept" data-start></select></label>
               <label>Receive starts after trade <select id="receive-traded" data-start></select></label>
               <label>Receive starts if kept <select id="receive-kept" data-start></select></label>
@@ -174,8 +187,8 @@
         <p class="meta">Choose an available player and the roster player you would replace.</p>
         <form id="pair-form">
           <div class="fields player-fields">
-            <label>Pickup <select id="pickup" required><option value="">Choose a player</option><option>Morgan Ellis</option><option>Jordan Reed</option><option>Cameron Wells</option></select></label>
-            <label>Possible drop <select id="drop" required><option value="">Choose a player</option><option>Riley Moss</option><option>Devon Stone</option></select></label>
+            <label>Pickup <select id="pickup" required><option value="">Choose a player</option><option>Morgan Ellis</option><option>Casey Reed</option><option>Drew Wells</option><option>Micah Bell</option></select></label>
+            <label>Possible drop <select id="drop" required><option value="">Choose a player</option><option>Riley Moss</option><option>Devon Stone</option><option>Avery Lane</option><option>Naz Reid (synthetic)</option><option>Synthetic guard</option></select></label>
             <label>Compare using <select id="pair-horizon"><option value="game">Per played game</option><option value="week">Seven-day starts</option></select></label>
           </div>
           <div id="pair-starts" class="fields player-fields" hidden>
@@ -195,7 +208,7 @@
 
     <div id="standings" class="view columns" hidden>
       <section class="showcase-card" aria-labelledby="standings-title">
-        <header class="line"><h2 id="standings-title">Category ranks</h2><span class="meta">Your team · #7 of 12 · 58.5 pts</span></header>
+        <header class="line"><h2 id="standings-title">Category ranks</h2><span class="meta">Your team · #7 of 12 · 48 pts</span></header>
         <p class="meta">Select a category for exact values. Your team is outlined.</p>
         <div class="table-scroll" tabindex="0" role="region" aria-label="League category ranks, scroll for more categories">
           <table class="standings-table" aria-label="League ranks by category">
@@ -234,7 +247,7 @@
     </div>
 
     <section id="roster" class="view narrow showcase-card" hidden>
-      <h2>North Loop Owls</h2>
+      <h2>Synthetic River City</h2>
       <p class="meta">Saved roster membership · 5 of 5 synthetic player records</p>
       <table class="roster-table">
         <thead><tr><th scope="col">Player</th><th scope="col">Eligible</th><th scope="col">Status</th></tr></thead>
