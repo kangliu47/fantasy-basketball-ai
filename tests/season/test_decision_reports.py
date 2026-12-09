@@ -88,12 +88,14 @@ def test_ranked_pairs_reuse_named_deltas_and_show_a_real_hold_boundary() -> None
                 )
             ).json()
             rows = result["shortlists"]
-            assert result["state"] == "ready"
-            assert len(rows["overall"]) == 10
-            assert len({option["add_id"] for option in rows["overall"]}) == 10
+            assert result["state"] in {"ready", "partial"}
+            assert 0 < len(rows["overall"]) <= 10
+            assert len({option["add_id"] for option in rows["overall"]}) == len(rows["overall"])
+            assert all(pair["drop_id"] == MOSS for options in rows.values() for pair in options)
+            assert result["drop_reviews"][NAZ]["state"] == "protected"
+            assert result["drop_reviews"][LANE]["state"] == "hold"
             swap = rows["stocks"][0]
             assert (swap["add_id"], swap["drop_id"]) == (ELLIS, MOSS)
-            assert rows["protect"][0]["drop_id"] == LANE
             assert rows["injury"][0]["add_id"] == WELLS
 
             async def compare(drop: str, starts: int) -> dict[str, Any]:
@@ -121,6 +123,7 @@ def test_ranked_pairs_reuse_named_deltas_and_show_a_real_hold_boundary() -> None
             initial = {row["category"]: row for row in first["teams"][0]["categories"]}
             assert initial["BLK"]["delta"] == pytest.approx(4.2)
             alternative = await compare(STONE, 3)
+            assert alternative["assessment"]["verdict"] == "hypothetical"
             changes = {row["category"]: row for row in alternative["teams"][0]["categories"]}
             assert changes["BLK"]["delta"] == pytest.approx(-2.1)
             assert changes["FG%"]["delta"] == pytest.approx(
@@ -142,6 +145,7 @@ def test_ranked_pairs_reuse_named_deltas_and_show_a_real_hold_boundary() -> None
             trial = (
                 await client.get("/api/season/agent/moves", params={"request": json.dumps(request)})
             ).json()["data"]
+            assert trial["assessment"] is None
             hometown, opponent = trial["teams"]
             assert hometown["team_id"] == OWNER
             assert opponent["team_id"] != OWNER

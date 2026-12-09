@@ -1,5 +1,14 @@
 # Today and ranked waiver regression checklist
 
+## December 8, 2026 · Roster-value safeguard
+
+A seven-day comparison placed a core roster player on several waiver
+shortlists. The Mac app first paused automated swaps. The corrected flow
+screens drops and acquisition costs before any lens uses recent category
+fit. Exact manual comparisons, standings and roster evidence remain available.
+Use the [waiver drop contract](../waiver-drop-protection.md) to check all four
+lenses, manual protection, scenario sensitivity and the bilateral trade.
+
 ## December 8, 2026 · Mac release scope
 
 Kang approved both preview phases for the normal Mac launcher. Release the

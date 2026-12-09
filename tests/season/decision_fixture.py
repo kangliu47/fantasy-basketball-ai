@@ -40,6 +40,13 @@ def fixture(now: datetime, mode: Mode = "current") -> tuple[SavedSeason, InjuryH
         (LANE, "Avery Lane", ("SF", "PF"), OWNER, (12, 4, 1.4, 0.7, 0.85, 1.6, 4.1, 9, 2.2, 3.1)),
         (NAZ, "Naz Reid (synthetic)", ("PF", "C"), OWNER, (19, 8, 4, 1.2, 2, 2.1, 7, 13, 3, 3.5)),
         (
+            "espn:player:618",
+            "Synthetic guard",
+            ("PG", "SG"),
+            OWNER,
+            (24, 6, 8, 2, 1, 3, 8, 15, 5, 5.7),
+        ),
+        (
             OG,
             "OG Anunoby (synthetic)",
             ("SF", "PF"),
@@ -133,7 +140,7 @@ def fixture(now: datetime, mode: Mode = "current") -> tuple[SavedSeason, InjuryH
                     at - timedelta(hours=hours),
                     {**dict(zip(KEYS, rates, strict=True)), "MIN": 26 if index < 2 else 14},
                 )
-                for index, hours in enumerate((6, 28, 62, 87))
+                for index, hours in enumerate((6, 28, 62, 87, 216, 288, 408, 480, 552, 624))
             ),
             complete=not (mode == "partial" and player_id == ELLIS),
         )
@@ -195,6 +202,7 @@ def fixture(now: datetime, mode: Mode = "current") -> tuple[SavedSeason, InjuryH
         pool_captured_at=at,
         recent_captured_at=at,
         pool_complete=mode != "partial",
+        waiver=replace(capture().waiver, faab=True, minimum_bid=0.0),
         recent_games=games,
     )
     this_morning = window(now)[0]
@@ -262,7 +270,17 @@ def fixture(now: datetime, mode: Mode = "current") -> tuple[SavedSeason, InjuryH
         2027,
         at,
         (
-            PublicPlayer(WELLS, "Drew Wells", "7", ("SF", "PF"), None, None),
+            *(
+                PublicPlayer(
+                    p.id,
+                    p.name,
+                    "7" if p.id == WELLS else None,
+                    p.positions,
+                    15.0 if p.id in {MOSS, LANE} else 97.0 if p.team_id else 12.0,
+                    at,
+                )
+                for p in players
+            ),
             PublicPlayer(INJURED, "Quinn Vale", "7", ("SF",), None, None),
         ),
         (
@@ -295,7 +313,7 @@ def fixture(now: datetime, mode: Mode = "current") -> tuple[SavedSeason, InjuryH
         None,
         tuple(
             SourceCheck(key, "Synthetic " + key, at, at, None, "fixture", "")
-            for key in ("news", "injuries")
+            for key in ("news", "injuries", "market")
         ),
     )
     return saved, InjuryHistory(latest=injuries)

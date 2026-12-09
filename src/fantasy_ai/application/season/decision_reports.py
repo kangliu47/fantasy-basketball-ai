@@ -4,9 +4,17 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from typing import Literal
 
-from fantasy_ai.application.season.decision_news import UNAVAILABLE, DecisionNews
+from fantasy_ai.application.season.decision_news import DecisionNews
 from fantasy_ai.application.season.move_models import MoveLens, PairAssessment
 from fantasy_ai.application.season.move_reports import supports_move_categories
+from fantasy_ai.application.season.waiver_protection import (
+    WAIVER_POLICY_VERSION,
+    DropReview,
+    WaiverScreen,
+    claim_blocker,
+    observed_available,
+    roster_owners,
+)
 from fantasy_ai.domain.season.fit_evidence import FitEvidence
 from fantasy_ai.domain.season.models import SeasonCapture, SeasonPlayer, SeasonStanding, SeasonTeam
 from fantasy_ai.domain.season.move_comparison import CategoryChange, Start, category_changes
@@ -52,6 +60,8 @@ class DecisionResult:
     actual_end: str | None = None
     considered_pickups: int = 0
     observed_pickups: int = 0
+    drop_reviews: dict[str, DropReview] = field(default_factory=dict)
+    policy_version: str = WAIVER_POLICY_VERSION
 
 
 def _weight(row: CategoryChange, lens: MoveLens) -> float:
@@ -104,6 +114,7 @@ def build_decisions(
     signature: str,
     news: tuple[DecisionNews, ...],
     news_checked_at: datetime | None,
+    screen: WaiverScreen,
     *,
     now: datetime,
     ownership_usable: bool,
@@ -127,6 +138,7 @@ def build_decisions(
             shortlists=shortlists or {},
             considered_pickups=considered_pickups,
             observed_pickups=observed_pickups,
+            drop_reviews=screen.drops,
         )
 
     if (
@@ -152,36 +164,37 @@ def build_decisions(
         return result("unavailable", "Current recent-game rates are unavailable. Check data.")
 
     games = {sample.player_id: sample.games or 0 for sample in source.players}
-    owners: dict[str, list[str]] = {}
-    for observed in capture.teams:
-        for player_id in observed.roster:
-            owners.setdefault(player_id, []).append(observed.id)
     roster = tuple(
         p
         for p in capture.players
-        if owners.get(p.id) == [team.id]
-        and p.team_id == team.id
-        and p.availability == "rostered"
+        if (review := screen.drops.get(p.id)) is not None
+        and review.state == "fringe"
         and games.get(p.id, 0) >= 2
     )
-    available = tuple(
-        p
-        for p in capture.players
-        if p.team_id is None and p.id not in owners and p.availability in {"free_agent", "waiver"}
-    )
+    owners = roster_owners(capture)
+    available = tuple(p for p in capture.players if observed_available(p, owners))
+    if not roster:
+        return result(
+            "unavailable",
+            "Hold. No drop cleared the roster-value screen with enough recent games.",
+            observed_pickups=len(available),
+        )
     openings = {entry.player_id: entry for entry in news if entry.kind == "opening"}
     best: dict[MoveLens, list[tuple[float, RankedSwap]]] = {lens: [] for lens in LENSES}
     considered = 0
     for add in available:
         if (
             games.get(add.id, 0) < 2
-            or (add.status or "").casefold() in UNAVAILABLE
+            or add.id not in screen.candidates
+            or claim_blocker(capture, add, now)
             or add.availability not in {"free_agent", "waiver"}
         ):
             continue
         chosen: dict[MoveLens, tuple[float, str, tuple[CategoryChange, ...]]] = {}
         complete = False
         for drop in roster:
+            if screen.pair_blocker(capture, add, drop.id):
+                continue
             rows = category_changes(
                 capture,
                 team,
@@ -240,14 +253,15 @@ def build_decisions(
                 ),
             )[:10]
         )
-    partial = (
-        not capture.pool_complete or considered < len(available) or len(roster) < len(team.roster)
-    )
-    message = (
-        "Matches are limited to the returned pool and pairs with enough saved evidence."
-        if partial
-        else "Ranked against keeping the roster within the saved pool."
-    )
+    partial = not capture.pool_complete or considered < len(available)
+    if not any(shortlists.values()):
+        message = "Hold. No screened pair improved category fit at the assumed starts."
+    else:
+        message = (
+            "Fringe swaps ranked within the covered pool. Waiver claims assume zero FAAB."
+            if partial
+            else "Fringe swaps ranked against Keep. Waiver claims assume zero FAAB."
+        )
     return result(
         "partial" if partial else "ready",
         message,
@@ -273,6 +287,6 @@ def _with_hold_threshold(
             (Start(by_id[option.add_id], starts),),
             saved_standings=standings,
         )
-        if assess_pair(rows, lens).verdict == "hold":
+        if starts == 0 or assess_pair(rows, lens).verdict == "hold":
             return replace(option, hold_at_starts=starts)
     return option

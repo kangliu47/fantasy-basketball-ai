@@ -1,5 +1,15 @@
 # Project learning journal
 
+## Protect roster assets before ranking category fit · December 8, 2026
+
+User correction: a short slump gives no reason to release a core player.
+Assistant finding: maximizing recent category gains over every drop can
+select the player with the worst sample for the lens. Check market demand,
+longer-window production, comparable replacements and acquisition cost
+before scoring a swap. Preserve manual scenario math for an explicitly
+chosen player and distinguish that calculation from a waiver recommendation.
+[Waiver protection contract and verification](../waiver-drop-protection.md).
+
 ## Use the same keep branch for a stacked roster move — December 6, 2026
 
 Assistant finding: if the proposed waiver drop would still start under a

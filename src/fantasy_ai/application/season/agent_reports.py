@@ -40,12 +40,11 @@ from fantasy_ai.application.season.service import (
     SeasonService,
     SeasonView,
 )
+from fantasy_ai.application.season.waiver_protection import screen_waivers
 from fantasy_ai.domain.season.fit_evidence import FitEvidence, select_fit_rates
 from fantasy_ai.domain.season.models import CALCULATION_VERSION, SeasonCapture
 from fantasy_ai.domain.season.recommendations import PLAYER_FIT_VERSION, PlayerFit
 from fantasy_ai.domain.season.research import ResearchBasis, rank_population
-
-WAIVER_RANKINGS_PAUSED = True
 
 
 class ReportError(WorkspaceError):
@@ -191,7 +190,7 @@ class SeasonAgentReports:
                 if view.capture
                 else None
             )
-            if team is None:
+            if team is None or view.capture is None:
                 return DecisionResult("unavailable", "Choose My team from a saved league check.")
             capture, source = await self.service.fit_rates(selection, view, "recent", 7)
             history = (
@@ -201,15 +200,15 @@ class SeasonAgentReports:
             )
             now = datetime.now(UTC)
             news, news_at = await asyncio.to_thread(decision_news, capture, team, history, now)
-            if WAIVER_RANKINGS_PAUSED:
-                await self.check_view(selection, context.signature, require_idle=True)
-                return DecisionResult(
-                    "unavailable",
-                    "Ranked waiver swaps are paused while roster-value safeguards are reviewed.",
-                    context.signature,
-                    news=news,
-                    news_checked_at=news_at,
-                )
+            screen = await asyncio.to_thread(
+                screen_waivers,
+                capture,
+                team,
+                history,
+                view.capture,
+                view.projection_captured_at,
+                now,
+            )
             sync = self.service.sync
             result = await asyncio.to_thread(
                 build_decisions,
@@ -220,6 +219,7 @@ class SeasonAgentReports:
                 view.signature,
                 news,
                 news_at,
+                screen,
                 now=now,
                 ownership_usable=(
                     view.connection == "connected"
@@ -261,11 +261,12 @@ class SeasonAgentReports:
                 if view.capture
                 else None
             )
-            if my_team is None:
+            if my_team is None or view.capture is None:
                 raise ReportError("TEAM_SELECTION_REQUIRED", "Choose My team in the local app.")
             capture, source = await self.service.fit_rates(selection, view, basis, days)
             await self.check_view(selection, context.signature, require_idle=True)
             sync = self.service.sync
+            now = datetime.now(UTC)
             data = build_move_report(
                 capture,
                 my_team,
@@ -273,15 +274,42 @@ class SeasonAgentReports:
                 days,
                 trade,
                 add_drop,
-                now=datetime.now(UTC),
+                now=now,
                 ownership_usable=sync is None or sync.ownership_ready(),
             )
             coverage = data.coverage
+            pickup = next((row for row in data.players if row.role == "add"), None)
+            outgoing = next((row for row in data.players if row.role == "drop"), None)
+            blocker = None
+            if pickup and outgoing:
+                history = (
+                    await asyncio.to_thread(
+                        self.service.injuries.repository.history, selection.season
+                    )
+                    if self.service.injuries
+                    else InjuryHistory()
+                )
+                screen = await asyncio.to_thread(
+                    screen_waivers,
+                    capture,
+                    my_team,
+                    history,
+                    view.capture,
+                    view.projection_captured_at,
+                    now,
+                )
+                add = next(p for p in capture.players if p.id == pickup.player_id)
+                blocker = screen.pair_blocker(capture, add, outgoing.player_id)
+                if trade or basis != "recent" or days != 7:
+                    blocker = (
+                        blocker
+                        or "The selected rates or combined move are a hypothetical scenario."
+                    )
+                await self.check_view(selection, context.signature, require_idle=True)
             if lens is not None and add_drop is not None:
                 assessment = assess_pair(data.teams[-1].categories, lens)
                 if (
-                    WAIVER_RANKINGS_PAUSED
-                    or view.connection != "connected"
+                    view.connection != "connected"
                     or view.operation.status == "error"
                     or capture.pool_error
                     or coverage.roster_ownership != "fresh"
@@ -292,6 +320,10 @@ class SeasonAgentReports:
                     or coverage.recent_collection_gap
                 ):
                     assessment = replace(assessment, verdict="unavailable")
+                if assessment.verdict == "review" and add_drop.added_starts == 0:
+                    assessment = replace(assessment, verdict="hold")
+                if blocker:
+                    assessment = replace(assessment, verdict="hypothetical")
                 data = replace(data, assessment=assessment)
             limits = [
                 Limitation(
@@ -315,12 +347,14 @@ class SeasonAgentReports:
                 limits.append(
                     Limitation("PARTIAL_POOL", "The saved pool covers only observed players.")
                 )
-            pickup = next((row for row in data.players if row.role == "add"), None)
+            if blocker:
+                limits.append(Limitation("HYPOTHETICAL_DROP", blocker))
             if pickup and pickup.availability == "waiver":
                 limits.append(
                     Limitation(
                         "WAIVER_CONDITIONAL",
-                        "A claim must clear before its included starts and lineup locks."
+                        "Confirm claim timing and priority. Ranked waiver scenarios assume a "
+                        "zero-dollar bid where allowed. Spending FAAB is a separate decision."
                         if pickup.waiver_clear_at
                         else "Waiver clearance is unknown. Check timing before counting starts.",
                     )

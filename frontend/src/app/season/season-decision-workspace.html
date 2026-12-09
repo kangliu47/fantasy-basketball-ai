@@ -83,7 +83,7 @@
                   swap.waiver_clear_at
                     ? 'Saved waiver processing ' + easternTime(swap.waiver_clear_at)
                     : 'Waiver processing time unavailable'
-                }}. Claim cutoff unverified.
+                }}. Assumes zero FAAB. Claim cutoff and priority unverified.
               </p>
             }
             @if (lens() === 'injury' ? swap.opening : null; as opening) {
@@ -124,6 +124,29 @@
   } @else {
     <p role="status">Saved ranking evidence is unavailable.</p>
   }
+  @if (current() && dropReviews().length) {
+    <details class="surface">
+      <summary>Roster drop safeguards</summary>
+      <ul>
+        @for (entry of dropReviews(); track entry.player.id) {
+          <li>
+            <strong>{{ entry.player.name }}</strong> ·
+            {{
+              entry.review.state === 'protected'
+                ? 'Protected'
+                : entry.review.state === 'fringe'
+                  ? 'Fringe'
+                  : 'Hold for review'
+            }}.
+            {{ entry.review.reason }}
+            @if (entry.review.roster_percent !== null) {
+              ESPN rostered {{ entry.review.roster_percent }}%.
+            }
+          </li>
+        }
+      </ul>
+    </details>
+  }
   <div class="actions">
     <button mat-button type="button" (click)="showData.emit()">Data &amp; connection</button>
     <button mat-button type="button" (click)="showResearch.emit()">Trending research</button>
@@ -137,7 +160,7 @@
     <h2 #panelTitle tabindex="-1">Compare a trade for both teams</h2>
     <p>
       Choose one player per team. Both sides use the same saved rate window. Each team’s category
-      gaps come from its own standings.
+      gaps come from its own standings. Review the longer-term value of both players separately.
     </p>
   }
   @if (result.isLoading()) {
@@ -154,9 +177,18 @@
                 ? 'Worth reviewing under these assumptions'
                 : assessment.verdict === 'hold'
                   ? 'Hold under these assumptions'
-                  : 'Fit verdict unavailable'
+                  : assessment.verdict === 'hypothetical'
+                    ? 'Hypothetical comparison only'
+                    : 'Fit verdict unavailable'
             }}
           </h3>
+          @if (assessment.verdict === 'hypothetical') {
+            @for (limit of report.limitations; track limit.code) {
+              @if (limit.code === 'HYPOTHETICAL_DROP') {
+                <p>{{ limit.message }}</p>
+              }
+            }
+          }
           <dl class="effects">
             <div>
               <dt>Gain</dt>
@@ -225,7 +257,9 @@
     @if (report.limitations.length) {
       <ul class="source">
         @for (limit of report.limitations; track limit.code) {
-          <li>{{ limit.message }}</li>
+          @if (!report.data?.assessment || limit.code !== 'HYPOTHETICAL_DROP') {
+            <li>{{ limit.message }}</li>
+          }
         }
       </ul>
     }

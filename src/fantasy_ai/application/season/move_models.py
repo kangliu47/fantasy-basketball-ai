@@ -91,7 +91,7 @@ class MoveCoverage:
 
 @dataclass(frozen=True)
 class PairAssessment:
-    verdict: Literal["review", "hold", "unavailable"]
+    verdict: Literal["review", "hold", "unavailable", "hypothetical"]
     gains: tuple[CategoryChange, ...] = ()
     costs: tuple[CategoryChange, ...] = ()
 

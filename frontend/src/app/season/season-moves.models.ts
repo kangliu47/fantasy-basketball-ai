@@ -68,7 +68,7 @@ export interface MoveResult {
 }
 
 export interface PairAssessment {
-  verdict: 'review' | 'hold' | 'unavailable';
+  verdict: 'review' | 'hold' | 'unavailable' | 'hypothetical';
   gains: MoveCategory[];
   costs: MoveCategory[];
 }
@@ -99,6 +99,12 @@ export interface RankedSwap {
   opening: DecisionNews | null;
 }
 
+export interface DropReview {
+  state: 'protected' | 'hold' | 'fringe';
+  reason: string;
+  roster_percent: number | null;
+}
+
 export interface DecisionResult {
   state: 'ready' | 'partial' | 'stale' | 'unavailable';
   message: string;
@@ -113,4 +119,5 @@ export interface DecisionResult {
   actual_end: string | null;
   considered_pickups: number;
   observed_pickups: number;
+  drop_reviews?: Record<string, DropReview>;
 }

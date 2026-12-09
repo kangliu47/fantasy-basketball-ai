@@ -1,5 +1,14 @@
 # Architecture and learning guide
 
+## December 8, 2026 · Waiver drop protection
+
+The saved Today report applies the [roster-value and waiver-cost screen](waiver-drop-protection.md)
+before seven-day category fit ranks each swap. It uses the same saved ownership,
+longer-window played games, public roster-share observations and reviewed
+projections as the existing season reads. Manual comparisons retain conditional
+results with safeguards and leave two-sided trades independent. No schema or
+provider write changes are required.
+
 ## Today decisions and waiver pairs · December 8, 2026 preview
 
 Today reads category contributions from matched verified daily standings and

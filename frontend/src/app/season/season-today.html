@@ -74,6 +74,9 @@
       @if (swap.assessment.costs[0]; as cost) {
         Cost {{ formatEffect(cost) }}.
       }
+      @if (swap.availability === 'waiver') {
+        Assumes zero FAAB.
+      }
       Hold until you verify usable starts.
     </p>
   } @else if (!poolCurrent()) {

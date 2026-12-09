@@ -102,6 +102,12 @@ export class SeasonDecisionWorkspace {
         p.availability === 'rostered' && p.team_id !== null && p.team_id !== this.context().team_id,
     ),
   );
+  readonly dropReviews = computed(() =>
+    this.roster().flatMap((player) => {
+      const review = this.decisions()?.drop_reviews?.[player.id];
+      return review ? [{ player, review }] : [];
+    }),
+  );
   readonly dropName = computed(() => this.roster().find((p) => p.id === this.dropId())?.name ?? '');
   readonly submitted = signal<MoveRequest | null>(null);
   readonly result = rxResource({
