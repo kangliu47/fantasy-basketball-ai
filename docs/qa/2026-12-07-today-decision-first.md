@@ -1,5 +1,25 @@
 # Today and ranked waiver regression checklist
 
+## December 8, 2026 · Mac release scope
+
+Kang approved both preview phases for the normal Mac launcher. Release the
+same Today layout and ranked workflow on loopback port 8765. The compiled
+app reads the existing workspace. The synthetic server stays independent
+on port 8813.
+
+Use the real saved league to check continuity, category movement, roster
+evidence, shortlist freshness, and both sides of a hypothetical trade.
+A current league connection and ownership check are required for live
+rankings. Usable starts, lineup capacity and the claim cutoff remain
+unverified. The dedicated ESPN connection and sync read the league.
+Comparisons make no ESPN transactions.
+
+The local rollback returns to `codex/daily-standings-snapshots` at
+`f03323a` with its saved Angular build. Stop the verified listener on port
+8765 before swapping the checkout and build, then reopen the same
+`Fantasy Basketball.app`. Keep the workspace database and preferences
+in place. This release has no schema migration.
+
 ## December 8, 2026 · Preview implementation approval
 
 Kang approved both phases for an isolated preview, starting from the
