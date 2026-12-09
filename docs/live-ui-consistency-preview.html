@@ -90,7 +90,7 @@
         <p class="meta" id="waiver-method">ESPN roster-share change over seven days · percentage points</p>
         <details>
           <summary>Ranking options</summary>
-          <label>Actuals window <select id="actuals"><option value="7">Last 7 days</option><option value="14">Last 14 days</option></select></label>
+          <label>Actuals window <select id="actuals"><option value="7">Last 7 days</option><option value="15">Last 15 days</option><option value="30">Last 30 days</option></select></label>
         </details>
         <details>
           <summary>Find or filter players</summary>
@@ -101,12 +101,27 @@
       <aside class="showcase-card" aria-labelledby="category-gaps">
         <h2 id="category-gaps">Where can I gain ground?</h2>
         <ul class="rows gap-list">
-          <li><div><strong>BLK · Rank 6</strong><p class="meta">1 BLK to tie · 3 ahead</p></div><button class="quiet" data-category="BLK">Focus on BLK</button></li>
-          <li><div><strong>STL · Rank 8</strong><p class="meta">3 STL to tie · 10 ahead</p></div><button class="quiet" data-category="STL">Focus on STL</button></li>
-          <li><div><strong>AST · Rank 4</strong><p class="meta">11 AST to tie · 2 ahead</p></div><button class="quiet" data-category="AST">Focus on AST</button></li>
+          <li><div><strong>BLK · Rank 6</strong><p class="meta">1 BLK to tie · 3 ahead</p></div><button class="quiet" data-focus="BLK" aria-pressed="false">Focus on BLK</button></li>
+          <li><div><strong>STL · Rank 8</strong><p class="meta">3 STL to tie · 10 ahead</p></div><button class="quiet" data-focus="STL" aria-pressed="false">Focus on STL</button></li>
+          <li><div><strong>AST · Rank 4</strong><p class="meta">11 AST to tie · 2 ahead</p></div><button class="quiet" data-focus="AST" aria-pressed="false">Focus on AST</button></li>
         </ul>
         <p class="meta">Current league totals. Opponents will keep scoring.</p>
-        <button class="quiet" data-view="standings">League standings</button>
+        <details>
+          <summary>All category gaps</summary>
+          <table aria-label="Saved category gaps">
+            <thead><tr><th scope="col">Category</th><th scope="col">Rank</th><th scope="col">To tie</th><th scope="col">Ahead</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">BLK</th><td>6</td><td>1</td><td>3</td></tr>
+              <tr><th scope="row">STL</th><td>8</td><td>3</td><td>10</td></tr>
+              <tr><th scope="row">AST</th><td>4</td><td>11</td><td>2</td></tr>
+              <tr><th scope="row">FT%</th><td>5</td><td>0.9 pp</td><td>0.9 pp</td></tr>
+            </tbody>
+          </table>
+        </details>
+        <div class="controls">
+          <button class="quiet" data-view="standings">League standings</button>
+          <button class="quiet" data-external="Injury opportunities">Injury opportunities</button>
+        </div>
       </aside>
       <details class="roster-note"><summary>Review roster fit</summary><p class="meta">Saved roster evidence and category gaps.</p><button class="quiet" data-view="roster">My roster</button></details>
     </div>

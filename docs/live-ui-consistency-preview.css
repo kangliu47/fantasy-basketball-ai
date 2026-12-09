@@ -91,6 +91,7 @@ button:disabled { cursor: default; color: var(--text-muted); background: var(--s
 .ranked li:first-child { border: 0; }
 .ranked h2 { margin-bottom: var(--space-1); }
 .gap-list .quiet { white-space: nowrap; }
+.gap-list .quiet[aria-pressed=true] { color: var(--showcase-blue); background: var(--showcase-blue-soft); font-weight: 650; }
 .effects { margin: var(--space-2) 0; }
 .result { margin-top: var(--space-4); }
 .result .fields { margin-block: var(--space-3); }

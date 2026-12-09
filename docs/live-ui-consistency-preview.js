@@ -26,7 +26,7 @@ const nearbyTeams = [
 ];
 const stats = ['BLK', 'STL', 'AST', 'REB', 'FT%', 'FG%'];
 const lensOrder = { overall: ['ellis', 'reed', 'wells'], defense: ['ellis', 'wells'], assists: ['reed', 'ellis'], injury: ['wells'] };
-const state = { view: 'today', parent: 'today', landscapeOrigin: 'today', lens: 'overall', order: 'trending', category: 'BLK', approach: 'Balanced', key: 'ellis', expanded: false };
+const state = { view: 'today', parent: 'today', landscapeOrigin: 'today', lens: 'overall', order: 'trending', category: 'BLK', approach: 'Balanced', focus: new Set(), key: 'ellis', expanded: false };
 const pressed = (selector, key, value) => {
   document.querySelectorAll(selector).forEach((item) => item.setAttribute('aria-pressed', String(item.dataset[key] === value)));
 };
@@ -100,8 +100,9 @@ function renderEvidence() {
 function renderWaivers() {
   const fit = state.order === 'fit';
   pressed('[data-order]', 'order', state.order);
+  const focus = [...state.focus].join(' + ');
   get('waiver-method').textContent = fit
-    ? state.approach + ' · Last ' + get('actuals').value + ' days of ESPN actuals'
+    ? state.approach + ' · Last ' + get('actuals').value + ' days of ESPN actuals' + (focus ? ' · Focus ' + focus : '')
     : 'ESPN roster-share change over seven days · percentage points';
   const entered = get('waiver-filter').value.trim().toLowerCase();
   const keys = fit ? ['ellis', 'wells', 'reed', 'lane'] : ['ellis', 'reed', 'wells', 'lane'];
@@ -187,7 +188,7 @@ function closeSearch() {
 document.addEventListener('click', (event) => {
   const button = event.target.closest('button');
   if (!button) return;
-  const { view, order, lens, stat, player, pair, category, approach, focus, external } = button.dataset;
+  const { view, order, lens, stat, player, pair, approach, focus, external } = button.dataset;
   if (view) {
     if (view === 'standings') state.landscapeOrigin = state.view;
     if (view === 'compare' && button.closest('nav')) {
@@ -207,16 +208,16 @@ document.addEventListener('click', (event) => {
     renderStandings();
     get('standing-values').open = true;
     get('values-title').focus();
-  } else if (category) {
-    state.category = category;
-    state.landscapeOrigin = 'waivers';
-    chooseView('standings');
-    get('standing-values').open = true;
   } else if (approach) {
     state.approach = approach;
     pressed('[data-approach]', 'approach', approach);
   } else if (focus) {
-    button.setAttribute('aria-pressed', String(button.getAttribute('aria-pressed') !== 'true'));
+    if (state.focus.has(focus)) state.focus.delete(focus);
+    else state.focus.add(focus);
+    document.querySelectorAll('[data-focus]').forEach((control) => {
+      control.setAttribute('aria-pressed', String(state.focus.has(control.dataset.focus)));
+    });
+    renderWaivers();
   } else if (player) openPlayer(player);
   else if (pair) openPair(pair, true);
   else if (external) {
