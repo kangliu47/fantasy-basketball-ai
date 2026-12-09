@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en" data-ui-style="fantasy-analytics-v1">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Live season design review · Fantasy Basketball</title>
+  <link rel="stylesheet" href="showcase-theme.css">
+  <link rel="stylesheet" href="live-ui-consistency-preview.css">
+  <script src="live-ui-consistency-preview.js" defer></script>
+</head>
+<body>
+  <header class="showcase-header product-header">
+    <div class="shell topbar">
+      <button class="showcase-brand quiet" type="button" data-view="today">Fantasy Basketball</button>
+      <span class="showcase-status">Local · ESPN read-only</span>
+      <details id="more">
+        <summary>More</summary>
+        <div class="showcase-card menu">
+          <h2>Research</h2>
+          <button class="quiet" data-external="Injury opportunities">Injury opportunities</button>
+          <button class="quiet" data-external="Watchlist">Watchlist</button>
+          <h2>Workspaces</h2>
+          <button class="quiet" data-external="Draft">Draft</button>
+          <button class="quiet" data-external="History">History</button>
+          <button class="quiet" data-view="connection">Data &amp; connection</button>
+        </div>
+      </details>
+    </div>
+  </header>
+  <div class="shell navigation">
+    <nav aria-label="Daily decisions">
+      <button class="quiet" data-view="today" aria-current="page">Today</button>
+      <button class="quiet" data-view="roster">My roster</button>
+      <button class="quiet" data-view="waivers">Waivers</button>
+      <button class="quiet" data-view="compare" aria-label="Compare moves">Compare<span class="desktop-label"> moves</span></button>
+      <button class="quiet mobile-search" id="search-toggle" aria-controls="player-search" aria-expanded="false">Search</button>
+    </nav>
+    <form id="player-search" role="search" aria-label="Player search">
+      <label class="visually-hidden" for="player-query">Search players</label>
+      <input id="player-query" type="search" placeholder="Search players" required>
+      <button class="showcase-button" type="submit">Search</button>
+    </form>
+  </div>
+  <main class="showcase-page shell">
+    <div class="page-heading">
+      <button id="back" class="quiet" hidden></button>
+      <h1 id="page-title" class="showcase-title" tabindex="-1">Today</h1>
+      <p class="meta" id="evidence">North Loop League · Dec 8, 7:40 PM ET · Saved offline · Partial player pool</p>
+    </div>
+    <div id="feedback" hidden></div>
+
+    <div id="today" class="view narrow">
+      <div class="showcase-card today-summary">
+        <section aria-labelledby="what-changed">
+          <header class="line">
+            <h2 id="what-changed">What changed</h2>
+            <button class="quiet" data-view="standings">League standings</button>
+          </header>
+          <p class="score"><strong>#7 of 12</strong> · 58.5 roto points</p>
+          <p><strong>+4 roto points</strong> since Dec 5 · +2 STL, +1 BLK, +1 AST</p>
+          <dl class="trend" aria-label="Recent saved roto points">
+            <div><dt>Dec 5</dt><dd>54.5</dd></div>
+            <div><dt>Dec 6</dt><dd>Missing</dd></div>
+            <div><dt>Dec 7</dt><dd>57.5</dd></div>
+            <div><dt>Dec 8</dt><dd>58.5</dd></div>
+          </dl>
+          <dl class="gaps"><div><dt>Chase</dt><dd>3 steals or 1 block to tie</dd></div><div><dt>Defend</dt><dd>2 assists ahead</dd></div></dl>
+        </section>
+        <section aria-labelledby="today-action">
+          <h2 id="today-action">Consider Ellis for Moss</h2>
+          <p id="today-outlook">+4.2 blocks versus Keep. Cost −2.1 assists. Verify usable starts and claim timing before acting.</p>
+          <button class="showcase-button primary" data-view="shortlist">Review ranked waiver swaps</button>
+          <p class="meta timing">Saved waiver processing Dec 9, 11:00 AM ET. Claim cutoff unverified.</p>
+        </section>
+      </div>
+      <section class="roster-note" aria-labelledby="roster-evidence">
+        <header class="line"><h2 id="roster-evidence">Roster evidence</h2><button class="quiet" data-view="roster">My roster</button></header>
+        <p><strong>Devon Stone · Out</strong> <span class="meta">· Saved Dec 8, 3:43 PM ET</span></p>
+        <p class="meta">Check lineup slots. Starting, bench and IR assignments are unknown.</p>
+      </section>
+    </div>
+
+    <div id="waivers" class="view columns" hidden>
+      <section class="showcase-card" aria-labelledby="available">
+        <header class="line"><h2 id="available">Available players</h2><button class="quiet" id="show-targets">All targets</button></header>
+        <div class="controls" role="group" aria-label="Order available players">
+          <button class="showcase-button" data-order="trending" aria-pressed="true">Trending</button>
+          <button class="showcase-button" data-order="fit" aria-pressed="false">Team fit</button>
+        </div>
+        <p class="meta" id="waiver-method">ESPN roster-share change over seven days · percentage points</p>
+        <details>
+          <summary>Ranking options</summary>
+          <label>Actuals window <select id="actuals"><option value="7">Last 7 days</option><option value="14">Last 14 days</option></select></label>
+        </details>
+        <details>
+          <summary>Find or filter players</summary>
+          <label>Find player <input type="search" id="waiver-filter"></label>
+        </details>
+        <ul id="waiver-players" class="rows"></ul>
+      </section>
+      <aside class="showcase-card" aria-labelledby="category-gaps">
+        <h2 id="category-gaps">Where can I gain ground?</h2>
+        <ul class="rows gap-list">
+          <li><div><strong>BLK · Rank 6</strong><p class="meta">1 BLK to tie · 3 ahead</p></div><button class="quiet" data-category="BLK">Focus on BLK</button></li>
+          <li><div><strong>STL · Rank 8</strong><p class="meta">3 STL to tie · 10 ahead</p></div><button class="quiet" data-category="STL">Focus on STL</button></li>
+          <li><div><strong>AST · Rank 4</strong><p class="meta">11 AST to tie · 2 ahead</p></div><button class="quiet" data-category="AST">Focus on AST</button></li>
+        </ul>
+        <p class="meta">Current league totals. Opponents will keep scoring.</p>
+        <button class="quiet" data-view="standings">League standings</button>
+      </aside>
+      <details class="roster-note"><summary>Review roster fit</summary><p class="meta">Saved roster evidence and category gaps.</p><button class="quiet" data-view="roster">My roster</button></details>
+    </div>
+
+    <section id="shortlist" class="view narrow" hidden>
+      <div class="controls" role="group" aria-label="Rank by decision">
+        <button class="showcase-button" data-lens="overall" aria-pressed="true">Overall</button>
+        <button class="showcase-button" data-lens="defense" aria-pressed="false">Steals &amp; blocks</button>
+        <button class="showcase-button" data-lens="assists" aria-pressed="false">Assists &amp; shooting</button>
+        <button class="showcase-button" data-lens="injury" aria-pressed="false">Injury openings</button>
+      </div>
+      <p class="meta">Versus Keep over the next seven days. Three starts each assumed. Usable starts unverified.</p>
+      <ol id="ranked-players" class="showcase-card rows ranked"></ol>
+      <details class="roster-note"><summary>Roster drop safeguards</summary><p>Core roster players are protected from automatic drop recommendations. Exact comparisons remain available.</p></details>
+      <div class="controls"><button class="showcase-button" data-view="trade">Compare a trade</button><button class="quiet" data-view="waivers">Open waiver research</button></div>
+    </section>
+
+    <section id="trade" class="view narrow" hidden>
+      <section class="showcase-card">
+        <h2>Choose one player per team</h2>
+        <p class="meta">Both teams use the same saved rate window and their own category gaps.</p>
+        <form id="trade-form">
+          <div class="fields player-fields">
+            <label>Player to send <select id="trade-send" required><option value="">Choose a roster player</option><option>Riley Moss</option><option>Devon Stone</option></select></label>
+            <label>Player to receive <select id="trade-receive" required><option value="">Choose an opponent’s player</option><option>Avery Park</option><option>Jalen Cruz</option></select></label>
+          </div>
+          <details>
+            <summary>Seven-day starts <span class="meta" id="trade-assumptions">· 3 per player on each branch</span></summary>
+            <div class="fields player-fields">
+              <label >Send starts after trade <select id="send-traded" data-start></select></label>
+              <label>Send starts if kept <select id="send-kept" data-start></select></label>
+              <label>Receive starts after trade <select id="receive-traded" data-start></select></label>
+              <label>Receive starts if kept <select id="receive-kept" data-start></select></label>
+            </div>
+          </details>
+          <button class="showcase-button primary" type="submit" id="trade-submit" disabled>Compare under these starts</button>
+        </form>
+      </section>
+      <section class="showcase-card result" id="trade-result" tabindex="-1" hidden aria-live="polite">
+        <h2>Seven-day comparison versus Keep</h2>
+        <p class="meta" id="trade-summary"></p>
+        <div id="trade-teams" class="fields"></div>
+        <p class="meta">Usable starts and longer-term trade value need separate evidence.</p>
+      </section>
+    </section>
+
+    <section id="compare" class="view narrow" hidden>
+      <section class="showcase-card">
+        <h2>Compare a pickup with Keep</h2>
+        <p class="meta">Choose an available player and the roster player you would replace.</p>
+        <form id="pair-form">
+          <div class="fields player-fields">
+            <label>Pickup <select id="pickup" required><option value="">Choose a player</option><option>Morgan Ellis</option><option>Jordan Reed</option><option>Cameron Wells</option></select></label>
+            <label>Possible drop <select id="drop" required><option value="">Choose a player</option><option>Riley Moss</option><option>Devon Stone</option></select></label>
+            <label>Compare using <select id="pair-horizon"><option value="game">Per played game</option><option value="week">Seven-day starts</option></select></label>
+          </div>
+          <div id="pair-starts" class="fields player-fields" hidden>
+            <label>Pickup starts <select id="pickup-starts" data-start></select></label>
+            <label>Keep starts <select id="keep-starts" data-start></select></label>
+          </div>
+          <button class="showcase-button primary" type="submit" id="pair-submit" disabled>Compare with Keep</button>
+        </form>
+      </section>
+      <section class="showcase-card result" id="pair-result" tabindex="-1" hidden aria-live="polite">
+        <h2 id="pair-verdict"></h2>
+        <p id="pair-effects"></p>
+        <p class="meta">Usable starts and clearance before a start are unverified.</p>
+        <details><summary>Category changes versus Keep</summary><p id="pair-details"></p></details>
+      </section>
+    </section>
+
+    <div id="standings" class="view columns" hidden>
+      <section class="showcase-card" aria-labelledby="standings-title">
+        <header class="line"><h2 id="standings-title">Category ranks</h2><span class="meta">Your team · #7 of 12 · 58.5 pts</span></header>
+        <p class="meta">Select a category for exact values. Your team is outlined.</p>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="League category ranks, scroll for more categories">
+          <table class="standings-table" aria-label="League ranks by category">
+            <thead><tr><th scope="col">Team</th><th scope="col">Roto pts</th>
+              <th scope="col"><button class="quiet" data-stat="BLK">BLK</button></th>
+              <th scope="col"><button class="quiet" data-stat="STL">STL</button></th>
+              <th scope="col"><button class="quiet" data-stat="AST">AST</button></th>
+              <th scope="col"><button class="quiet" data-stat="REB">REB</button></th>
+              <th scope="col"><button class="quiet" data-stat="FT%">FT%</button></th>
+              <th scope="col"><button class="quiet" data-stat="FG%">FG%</button></th></tr></thead>
+            <tbody id="standings-rows"></tbody>
+          </table>
+        </div>
+        <p class="meta legend"><span class="high">Ranks 1–4</span><span>Ranks 5–8</span><span class="low">Ranks 9–12</span></p>
+        <details id="standing-values">
+          <summary id="values-title">BLK · current league values</summary>
+          <dl id="values-list" class="exact-values"></dl>
+        </details>
+      </section>
+      <section class="showcase-card category-focus">
+        <h2>What should the next player help?</h2>
+        <p class="meta">Start with your whole-team needs.</p>
+        <div class="controls" role="group" aria-label="Approach">
+          <button class="showcase-button" data-approach="Balanced" aria-pressed="true">Balanced</button>
+          <button class="showcase-button" data-approach="Chase gains" aria-pressed="false">Chase gains</button>
+          <button class="showcase-button" data-approach="Protect leads" aria-pressed="false">Protect leads</button>
+        </div>
+        <details>
+          <summary>Extra category focus</summary>
+          <div class="controls" aria-label="Category focus">
+            <button class="showcase-button" data-focus="BLK" aria-pressed="false">BLK</button><button class="showcase-button" data-focus="STL" aria-pressed="false">STL</button><button class="showcase-button" data-focus="AST" aria-pressed="false">AST</button>
+          </div>
+        </details>
+        <button class="showcase-button primary" id="rank-focused">See ranked waiver targets</button>
+      </section>
+    </div>
+
+    <section id="roster" class="view narrow showcase-card" hidden>
+      <h2>North Loop Owls</h2>
+      <p class="meta">Saved roster membership · 5 of 5 synthetic player records</p>
+      <table class="roster-table">
+        <thead><tr><th scope="col">Player</th><th scope="col">Eligible</th><th scope="col">Status</th></tr></thead>
+        <tbody id="roster-rows"></tbody>
+      </table>
+      <p class="meta timing">Starting, bench and IR assignments are unknown.</p>
+    </section>
+
+    <section id="player" class="view narrow showcase-card" hidden>
+      <h2>Saved player evidence</h2>
+      <p id="player-meta"></p>
+      <p class="meta">Starting assignments and future minutes are unknown.</p>
+      <button type="button" class="showcase-button" id="player-compare">Compare with Keep</button>
+    </section>
+
+    <section id="search" class="view narrow showcase-card" hidden>
+      <h2 id="search-heading">Saved player results</h2>
+      <ul class="rows" id="search-results"></ul>
+    </section>
+
+    <section id="connection" class="view narrow showcase-card" hidden>
+      <h2>Saved evidence and connection</h2>
+      <p>Production uses the dedicated ESPN connection to refresh league evidence. This mock uses synthetic data.</p>
+      <button class="showcase-button" data-view="today">Return to Today</button>
+    </section>
+  </main>
+  <footer class="showcase-banner shell review-bar">
+    <div><strong>Synthetic design mock</strong><span class="meta"> · layout and interactions for review</span></div>
+    <label for="demo-state">Evidence state <select id="demo-state"><option value="ready">Available</option><option value="stale">Stale</option><option value="empty">Empty</option><option value="error">Error</option></select></label>
+    <p id="demo-message" role="status" class="meta" hidden></p>
+  </footer>
+</body>
+</html>
