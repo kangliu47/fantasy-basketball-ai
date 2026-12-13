@@ -1,5 +1,17 @@
 # Saved in-season reports: currency is part of the result
 
+## December 13, 2026 — Today on Pixel
+
+**User decision.** Bring the existing Today decisions to the Pixel over the
+private Serve route while the Mac app continues collecting evidence.
+
+**Implementation lesson.** The saved season read has dated team and roster
+evidence, while lineup assignments and lock times need their own dated
+provider fields. An overall waiver suggestion needs both the matching
+decision signature and a current saved ownership check. The phone can
+display older standings even when a swap needs new evidence.
+[Dashboard contract](../pixel-live-dashboard.md).
+
 ## October 25, 2026 — first implementation
 
 **User decision:** implement outlook and rankings first from the

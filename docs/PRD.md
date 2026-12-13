@@ -144,6 +144,14 @@
 
 ## Amendment history — newest first
 
+## 95. Private Pixel live dashboard — requested 2026-12-13
+
+Reuse the approved Today flow as a read-only phone dashboard on the existing
+Pixel-only Tailscale entry point. Lead with saved roster flags and lineup
+evidence, then roto standings and a covered waiver decision. Show the New York
+save time, missing lineup evidence and stale or partial waiver evidence. Use
+the existing Mac app's syncs. [Delivery contract](pixel-live-dashboard.md).
+
 ## 94. Named live-season trades and add/drop — requested 2026-12-06
 
 Expose a read-only season MCP comparison for a named 1-for-1 or 2-for-2 and

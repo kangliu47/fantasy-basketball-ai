@@ -1,5 +1,13 @@
 # Implementation plan
 
+## December 13, 2026 · Private Pixel dashboard
+
+Verify Today, standings and the covered waiver decision at 390 px using the
+Mac app's saved live evidence. Stage on its own loopback port and replace only
+the Pixel pilot listener after checks, with the synthetic pilot kept for
+rollback. The phone follows the existing Tailscale Serve URL.
+[Dashboard runbook](pixel-live-dashboard.md).
+
 ## December 8, 2026 · Waiver drop protection
 
 The saved Today report applies the [roster-value and waiver-cost screen](waiver-drop-protection.md)

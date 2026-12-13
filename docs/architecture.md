@@ -1,5 +1,14 @@
 # Architecture and learning guide
 
+## December 13, 2026 · Private Pixel dashboard
+
+A separate loopback process renders the saved live season for the existing
+Pixel-only Tailscale Serve route. It verifies the Mac app and configured
+league, season and team, then reduces the existing saved GET responses to
+roster statuses, standings and the covered waiver decision. The browser
+receives HTML and bundled CSS. The Mac app retains ownership of sync, saved
+evidence and waiver policy. [Dashboard runbook](pixel-live-dashboard.md).
+
 ## December 8, 2026 · Waiver drop protection
 
 The saved Today report applies the [roster-value and waiver-cost screen](waiver-drop-protection.md)
