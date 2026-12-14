@@ -1,5 +1,14 @@
 # Project learning journal
 
+## Lead with the next live-season decision · December 13, 2026
+
+User feedback: the Mac interface is difficult to navigate and the phone view
+needs a clear daily use. Assistant finding: place and recent scores took
+priority over nearby category gaps. The waiver verdict also shared its
+surface with a stronger invitation to review swaps. Put verified gain, risk
+and action first, then disclose the evidence. The review preview is awaiting
+product approval. [Rendered audit and review proof](../qa/2026-12-13-mac-pixel-ui-review.md).
+
 ## Protect roster assets before ranking category fit · December 8, 2026
 
 User correction: a short slump gives no reason to release a core player.

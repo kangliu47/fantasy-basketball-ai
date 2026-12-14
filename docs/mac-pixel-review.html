@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en" data-ui-style="fantasy-analytics-v1">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <title>Fantasy Basketball · Today review</title>
+  <link rel="stylesheet" href="showcase-theme.css">
+  <link rel="stylesheet" href="mac-pixel-review.css">
+  <script src="mac-pixel-review.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="showcase-header">
+    <div class="header-inner">
+      <a class="showcase-brand" href="#today">Fantasy Basketball</a>
+      <nav aria-label="My season">
+        <a href="#today" aria-current="page">Today</a>
+        <a href="#standings">Standings</a>
+        <a href="#roster">Roster</a>
+      </nav>
+      <span class="showcase-status">Review preview · Fictional league</span>
+    </div>
+  </header>
+  <main class="showcase-page" id="main" tabindex="-1">
+    <div class="source-line">
+      <span data-saved>League saved <time datetime="2026-12-13T18:40:00-05:00">Dec 13 at 6:40 PM ET</time></span>
+      <span data-missing hidden>League save unavailable</span>
+    </div>
+
+    <section data-view="today" aria-labelledby="today-heading">
+      <h1 id="today-heading" tabindex="-1">Where’s my next roto point?</h1>
+      <div class="showcase-card gaps" data-saved>
+        <div class="gap">
+          <p class="direction">Chase</p>
+          <h2><strong class="number">3</strong> steals to tie</h2>
+          <p>4 to pass at the saved standings.</p>
+        </div>
+        <div class="gap">
+          <p class="direction defend">Protect</p>
+          <h2><strong class="number">2</strong> blocks ahead</h2>
+          <p>Two opponent blocks would tie it at your saved total.</p>
+        </div>
+        <div class="gap-footer"><a class="showcase-button primary" href="#standings">See category gaps <span aria-hidden="true">→</span></a></div>
+      </div>
+      <div class="showcase-card state-card" data-missing hidden>
+        <h2 data-status role="status"></h2>
+        <p data-state-note></p>
+        <button class="showcase-button" type="button" id="retry-preview" hidden>Retry preview</button>
+      </div>
+
+      <section class="decision-list" aria-labelledby="decision-heading">
+        <h2 id="decision-heading">Roster decisions</h2>
+        <details id="injury">
+          <summary>
+            <span><strong data-verdict>Hold on waivers</strong>
+              <span class="description" data-reason>A player is out. The saved check found no worthwhile add/drop.</span>
+            </span>
+          </summary>
+          <div class="detail-content">
+            <p data-evidence>Ellis Monroe was reported out. His PF/C eligibility is saved. Today’s lineup slot, player lock and usable starts are unverified.</p>
+            <p data-move>The checked pairs did not improve the overall fit against Keep in this example.</p>
+            <p data-saved class="muted">Use the Mac for player news, pool coverage and ranked swaps.</p>
+          </div>
+        </details>
+        <a class="decision-link" href="#roster" data-saved>
+          <span><strong>Review my roster</strong>
+            <span class="description">Check a player’s status and see what a comparison needs.</span>
+          </span>
+          <span aria-hidden="true">→</span>
+        </a>
+      </section>
+    </section>
+
+    <section data-view="standings" aria-labelledby="standings-heading" hidden>
+      <h1 id="standings-heading" tabindex="-1">Category gaps</h1>
+      <p class="intro" data-saved>Saved league totals. Opponents can move before your next lineup locks.</p>
+      <div class="showcase-card detail-card" data-saved>
+        <table>
+          <caption>Points within reach</caption>
+          <thead><tr><th scope="col">Category</th><th scope="col">My total</th><th scope="col">To tie above</th><th scope="col">Lead below</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Steals</th><td>212</td><td>3 STL</td><td>12 STL</td></tr>
+            <tr><th scope="row">Blocks</th><td>98</td><td>9 BLK</td><td>2 BLK</td></tr>
+            <tr><th scope="row">FT%</th><td>81.40%</td><td>0.32 pp</td><td>0.49 pp</td></tr>
+          </tbody>
+        </table>
+        <p class="muted">Ties share category points. Shooting gaps use percentage points.</p>
+        <details>
+          <summary>League place and scoring method</summary>
+          <div class="detail-content">
+            <p><strong class="number">4th of 10</strong> · <strong class="number">48</strong> roto points</p>
+            <p>These gaps compare with the closest distinct totals above and below. The preview uses three example categories. The full landscape, team-by-team standings and dated trend live in the Mac workbench.</p>
+          </div>
+        </details>
+      </div>
+      <p class="showcase-card state-card" data-missing hidden data-state-note></p>
+    </section>
+
+    <section data-view="roster" aria-labelledby="roster-heading" hidden>
+      <h1 id="roster-heading" tabindex="-1">My roster</h1>
+      <p class="intro" data-saved>Saved status and eligible positions. Today’s starters, bench and IR slots are unverified.</p>
+      <div class="showcase-card detail-card roster" data-saved>
+        <details>
+          <summary><span><strong>Nico Reed</strong><span class="description">Active · Eligible PF / C</span></span></summary>
+          <div class="detail-content">
+            <p>Keep while you investigate a specific offer. The saved roster and a player-rater rank cannot establish what another manager would accept.</p>
+            <p class="muted">On Mac, check a named incoming player’s category fit against Keep when suitable rates and usable starts are verified. Waiver replacements use a separate pool.</p>
+          </div>
+        </details>
+        <details>
+          <summary><span><strong>Ellis Monroe</strong><span class="description">Out · Eligible PF / C</span></span></summary>
+          <div class="detail-content"><p>Injury status is saved. A dated lineup assignment, player lock and usable starts need separate evidence.</p></div>
+        </details>
+        <details>
+          <summary><span><strong>Jordan Vale</strong><span class="description">Active · Eligible SG</span></span></summary>
+          <div class="detail-content"><p>Saved season roster member. Check a specific candidate against Keep before proposing a move.</p></div>
+        </details>
+      </div>
+      <p class="showcase-card state-card" data-missing hidden data-state-note></p>
+    </section>
+
+    <details class="review-settings">
+      <summary>Preview cases</summary>
+      <div class="detail-content">
+        <label for="review-state">Fictional evidence</label>
+        <select id="review-state">
+          <option value="hold">Checked · Hold</option>
+          <option value="pair">Checked · Review a pair</option>
+          <option value="stale">Stale waiver check</option>
+          <option value="empty">No saved evidence</option>
+          <option value="error">Saved read failed</option>
+        </select>
+      </div>
+    </details>
+  </main>
+</body>
+</html>
