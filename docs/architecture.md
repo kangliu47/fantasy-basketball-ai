@@ -1,5 +1,13 @@
 # Architecture and learning guide
 
+## December 13, 2026 · Mac and phone workspace integration
+
+Angular's More menu and the isolated phone listener share a versioned
+loopback entry contract from this repository. The phone derives its
+dated scores and all supported roto categories from the Mac app's saved
+season view. A paired static UI and phone release can preserve the running
+Mac backend and its ESPN session. [Release contract](pixel-live-dashboard.md).
+
 ## December 13, 2026 · Pixel standings and roster review
 
 The phone dashboard reuses the saved league’s category points and the Mac

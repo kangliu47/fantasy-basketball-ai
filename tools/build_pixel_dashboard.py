@@ -12,11 +12,22 @@ def build(output: Path) -> None:
         archive = Path(work) / "dashboard.pyz"
         with ZipFile(archive, "w", compression=ZIP_DEFLATED) as bundle:
             bundle.writestr("__main__.py", "from pixel_dashboard.server import main\nmain()\n")
-            for filename in ("__init__.py", "evidence.py", "page.py", "server.py", "dashboard.css"):
+            for filename in (
+                "__init__.py",
+                "contract.py",
+                "evidence.py",
+                "page.py",
+                "server.py",
+                "dashboard.css",
+            ):
                 bundle.write(
                     repo / "tools" / "pixel_dashboard" / filename, f"pixel_dashboard/{filename}"
                 )
             bundle.write(repo / "docs" / "showcase-theme.css", "pixel_dashboard/showcase-theme.css")
+            bundle.write(
+                repo / "frontend/src/app/core/phone-workspace.json",
+                "pixel_dashboard/phone-workspace.json",
+            )
         archive.replace(output)
 
 

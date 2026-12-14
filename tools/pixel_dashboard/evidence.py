@@ -11,7 +11,8 @@ from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
 EASTERN = ZoneInfo("America/New_York")
-CATEGORIES = ("STL", "BLK", "AST", "FG%", "FT%")
+FOCUS_CATEGORIES = ("STL", "BLK", "AST", "FG%", "FT%")
+OTHER_CATEGORIES = ("PTS", "REB", "3PM")
 POSITIONS = ("PG", "SG", "SF", "PF", "C")
 RECENT_STATS = ("PTS", "AST", "STL", "BLK")
 FLAGS = {
@@ -102,6 +103,13 @@ class Category:
 
 
 @dataclass(frozen=True)
+class RotoDay:
+    date: date
+    points: float | None
+    change: float | None
+
+
+@dataclass(frozen=True)
 class Swap:
     add: str
     drop: str
@@ -127,6 +135,7 @@ class Dashboard:
     news: tuple[tuple[str, str, datetime], ...]
     league: LeagueBoard
     categories: tuple[Category, ...]
+    trend: tuple[RotoDay, ...]
     games: GameWindow | None
     waivers: Waivers
 
@@ -327,9 +336,11 @@ def _categories(
     ]
     total = len(team_ids)
     rows = []
-    for code in CATEGORIES:
-        ceiling = 1 if code.endswith("%") else 1_000_000
-        value = _number(values.get(code), ceiling)
+    for code in (*FOCUS_CATEGORIES, *OTHER_CATEGORIES):
+        if code in OTHER_CATEGORIES and code not in standings and code not in values:
+            continue
+        stat_ceiling = 1 if code.endswith("%") else 1_000_000
+        value = _number(values.get(code), stat_ceiling)
         mine = standings.get(code, {})
         peer_ranks = [
             _number(peer[code].get("rank"), total)
@@ -352,11 +363,46 @@ def _categories(
                 value,
                 place,
                 _number(mine.get("points")) if place else None,
-                _number(mine.get("gap_up"), ceiling) if place else None,
-                _number(mine.get("buffer_down"), ceiling) if place else None,
+                _number(mine.get("gap_up"), stat_ceiling) if place else None,
+                _number(mine.get("buffer_down"), stat_ceiling) if place else None,
             )
         )
     return tuple(rows)
+
+
+def _trend(view: dict[str, Any], today: date) -> tuple[RotoDay, ...]:
+    """Keep the last seven observed calendar dates and their collection gaps."""
+    points_by_day: dict[date, float | None] = {}
+    for row in _rows(view.get("trend")):
+        raw = row.get("date")
+        if isinstance(raw, str):
+            try:
+                day = date.fromisoformat(raw)
+            except ValueError:
+                continue
+            if day <= today:
+                points_by_day[day] = _number(row.get("points"))
+    for raw in _strings(view.get("missed_dates")):
+        try:
+            day = date.fromisoformat(raw)
+        except ValueError:
+            continue
+        if day <= today:
+            points_by_day.setdefault(day, None)
+
+    if not points_by_day:
+        return ()
+    last_day = max(points_by_day)
+    days = min(7, (last_day - min(points_by_day)).days + 1)
+    recent = []
+    prior: float | None = None
+    for lag in reversed(range(days)):
+        day = last_day - timedelta(days=lag)
+        points = points_by_day.get(day)
+        change = points - prior if points is not None and prior is not None else None
+        recent.append(RotoDay(day, points, change))
+        prior = points
+    return tuple(recent)
 
 
 def _news(
@@ -551,6 +597,7 @@ def load(scope: Scope) -> Dashboard | None:
         _news(result, roster, now) if current else (),
         _league(league_rows, team_ids, scope.team_id),
         _categories(view, league_rows, team_ids, scope.team_id),
+        _trend(view, now.astimezone(EASTERN).date()),
         games,
         _waivers(result, capture, current, players, owners, roster, now),
     )

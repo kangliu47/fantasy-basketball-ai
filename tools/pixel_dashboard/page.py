@@ -3,7 +3,18 @@
 from datetime import datetime
 from html import escape
 
-from .evidence import EASTERN, Category, Dashboard, LeagueBoard, Place, RosterPlayer, Waivers
+from .contract import VERSION
+from .evidence import (
+    EASTERN,
+    FOCUS_CATEGORIES,
+    Category,
+    Dashboard,
+    LeagueBoard,
+    Place,
+    RosterPlayer,
+    RotoDay,
+    Waivers,
+)
 
 
 def _time(value: datetime) -> str:
@@ -18,6 +29,9 @@ CATEGORY_LABELS = {
     "AST": ("Assists", "assist", "assists"),
     "FG%": ("FG%", "pp", "pp"),
     "FT%": ("FT%", "pp", "pp"),
+    "PTS": ("Scoring points", "point", "points"),
+    "REB": ("Rebounds", "rebound", "rebounds"),
+    "3PM": ("Threes made", "three", "threes"),
 }
 
 
@@ -204,20 +218,65 @@ def _category_row(row: Category, team_count: int) -> str:
     return f'<tr><th scope="row">{label}{note}</th><td>{up}</td><td>{down}</td></tr>'
 
 
-def _standings(data: Dashboard) -> str:
-    rows = "".join(_category_row(row, data.league.teams) for row in data.categories)
-    return _section(
-        "standings",
-        "Roto standings",
-        _board(data.league) + "<h3>Category gaps</h3>"
-        '<table class="category-table" aria-label="Category gaps"><thead><tr>'
+def _category_table(categories: tuple[Category, ...], teams: int, label: str) -> str:
+    rows = "".join(_category_row(row, teams) for row in categories)
+    return (
+        f'<table class="category-table" aria-label="{label}"><thead><tr>'
         '<th scope="col">Category</th><th scope="col">To tie above</th>'
         '<th scope="col">Lead below</th></tr></thead>'
         f"<tbody>{rows}</tbody></table>"
-        '<p class="muted standings-note">Gaps compare the next distinct result. '
+    )
+
+
+def _trend(trend: tuple[RotoDay, ...]) -> str:
+    rows = []
+    for day in trend:
+        label = day.date.strftime("%b %-d")
+        points = _amount(day.points) if day.points is not None else "No saved score"
+        change = "—"
+        if day.change is not None:
+            sign = "+" if day.change > 0 else "−" if day.change < 0 else ""
+            change = sign + _amount(abs(day.change))
+        rows.append(
+            f'<tr><th scope="row"><time datetime="{day.date.isoformat()}">{label}</time></th>'
+            f"<td>{points}</td><td>{change}</td></tr>"
+        )
+    if not rows or all(day.points is None for day in trend):
+        content = '<p class="muted">No saved daily roto scores in this window.</p>'
+    else:
+        content = (
+            '<p class="muted">Up to seven calendar days of saved league scores. '
+            "Changes require scores on consecutive days.</p>"
+            '<table class="trend-table" aria-label="Saved daily roto scores"><thead><tr>'
+            '<th scope="col">Date</th><th scope="col">Roto score</th>'
+            '<th scope="col">Daily change</th></tr></thead>'
+            f"<tbody>{''.join(rows)}</tbody></table>"
+        )
+    return f"<details><summary>Daily roto trend</summary>{content}</details>"
+
+
+def _standings(data: Dashboard) -> str:
+    focus = tuple(row for row in data.categories if row.code in FOCUS_CATEGORIES)
+    rest = tuple(row for row in data.categories if row.code not in FOCUS_CATEGORIES)
+    other_table = ""
+    if rest:
+        other_table = (
+            "<details><summary>Other scoring categories</summary>"
+            + _category_table(rest, data.league.teams, "Other category gaps")
+            + "</details>"
+        )
+    return _section(
+        "standings",
+        "Roto standings",
+        _board(data.league)
+        + "<h3>Category gaps</h3>"
+        + _category_table(focus, data.league.teams, "Category gaps")
+        + '<p class="muted standings-note">Gaps compare the next distinct result. '
         "Ties split the category points for the places shared. "
         "Shooting gaps use unrounded rates, in percentage points (pp).</p>"
-        + _leaderboard(data.league),
+        + _leaderboard(data.league)
+        + _trend(data.trend)
+        + other_table,
     )
 
 
@@ -270,6 +329,7 @@ def render(data: Dashboard | None, *, error: bool = False) -> bytes:
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow, noarchive">
+  <meta name="fantasy-phone-workspace" content="{VERSION}">
   <title>Fantasy Basketball</title>
   <link rel="stylesheet" href="/showcase-theme.css">
   <link rel="stylesheet" href="/dashboard.css">

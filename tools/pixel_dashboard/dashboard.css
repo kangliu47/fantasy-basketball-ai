@@ -161,14 +161,16 @@ summary {
 .tie-note { font-size: .8rem; }
 
 .category-table,
-.league-table {
+.league-table,
+.trend-table {
   border-collapse: collapse;
   text-align: left;
   width: 100%;
 }
 
 .category-table thead th,
-.league-table thead th {
+.league-table thead th,
+.trend-table thead th {
   color: var(--showcase-muted);
   font-size: .73rem;
   padding-bottom: 6px;
@@ -176,7 +178,8 @@ summary {
 }
 
 .category-table :is(th, td),
-.league-table :is(th, td) {
+.league-table :is(th, td),
+.trend-table :is(th, td) {
   border-bottom: 1px solid var(--showcase-line);
   font-size: .8rem;
   padding: 7px 5px;
@@ -190,4 +193,6 @@ summary {
 .showcase-card .standings-note { margin: 7px 0; }
 .league-table .mine { background: var(--showcase-green-soft); }
 .league-table :is(th, td):last-child { text-align: right; }
+.trend-table :is(th, td):not(:first-child) { text-align: right; }
+.trend-table td { font-variant-numeric: tabular-nums; }
 .retry { align-items: center; display: inline-flex; min-height: 44px; }

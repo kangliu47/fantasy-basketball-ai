@@ -1,5 +1,13 @@
 # Implementation plan
 
+## December 13, 2026 · Mac and phone workspace integration
+
+Release More → Phone view with the phone's dated roto scores and other
+scoring categories. Build from the same reviewed checkout, verify the
+paired contract at staging, and promote the Mac static files and separate
+phone archive with rollback. Test both live entry points.
+[Release contract](pixel-live-dashboard.md).
+
 ## December 13, 2026 · Pixel standings and roster review
 
 Compare the rendered Pixel page with its saved values at 320, 390 and desktop

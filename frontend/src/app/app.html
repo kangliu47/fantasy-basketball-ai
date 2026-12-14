@@ -29,6 +29,15 @@
             Watchlist
           </button>
           <h2>Workspaces</h2>
+          <a
+            mat-button
+            [href]="phoneWorkspace.localUrl"
+            [attr.data-phone-workspace]="phoneWorkspace.version"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Phone view
+          </a>
           <button mat-button type="button" (click)="closeMore(more); openWorkspace('draft')">
             Draft
           </button>

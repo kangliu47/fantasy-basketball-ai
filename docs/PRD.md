@@ -144,6 +144,14 @@
 
 ## Amendment history — newest first
 
+## 97. Integrate the confirmed Pixel view — requested 2026-12-13
+
+Maintain the full Mac app and the approved read-only phone workspace
+together. Add a Mac entry under More, and use existing dated roto scores
+and saved category evidence to give the phone a deeper standings view.
+Keep the existing private Serve route and the separate read-only service.
+[Release contract](pixel-live-dashboard.md).
+
 ## 96. Clarify roto standings on Pixel — requested 2026-12-13
 
 Following a physical Pixel check, make the phone standings distinguish

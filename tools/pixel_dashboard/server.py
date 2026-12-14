@@ -8,6 +8,7 @@ from importlib.resources import files
 from pathlib import Path
 from threading import BoundedSemaphore
 
+from .contract import LOCAL_PORT
 from .evidence import READ_ERRORS, Scope, load
 from .page import render
 
@@ -128,7 +129,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--port", type=int, default=8798)
+    parser.add_argument("--port", type=int, default=LOCAL_PORT)
     parser.add_argument("--host", required=True)
     parser.add_argument("--league", required=True, type=int)
     parser.add_argument("--season", required=True, type=int)

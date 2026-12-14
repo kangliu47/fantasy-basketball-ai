@@ -7,6 +7,35 @@ overall waiver decision. This is a companion to the Mac app's ongoing syncs.
 At 390 pixels the Today, Standings, and Waivers links and the saved roster
 disclosure work without script. The page uses the Today preview's shared theme.
 
+## Mac and phone workspace release · December 13, 2026
+
+On the Mac, open **More → Phone view** to launch the read-only workspace in a
+new tab. The public entry contract in `frontend/src/app/core/phone-workspace.json`
+supplies the Mac link and the phone service default port. The same version is
+embedded in the Angular link and the phone document for release checks. The
+private Serve hostname and selected league and team remain local launch
+configuration.
+
+The phone keeps its Today, Standings and Waivers views. Under Standings,
+**Daily roto trend** shows up to seven calendar dates from the saved desktop
+trend, with a daily change when consecutive dates both have scores.
+**Other scoring categories** adds credited NBA scoring points, rebounds and
+threes. These use the same saved category places and gaps as the five focus
+categories. All of this comes from the existing production season read; no
+provider call or second storage path is needed.
+
+Build the Angular production assets and the audited phone archive from the
+same clean checkout, using `pnpm --dir frontend build` and the archive command
+below. Check Angular's `build-info.json` and the matching phone entry contract
+on staging. A Mac static-only rollout stages new content-hashed files alongside
+the existing build, saves the old index and build metadata, then replaces the
+entry files atomically. The running backend, current ESPN session and existing
+storage can continue serving. Leave the previous hashed assets available to open
+tabs. Deploy the new phone archive on the existing dedicated launch job and
+keep its previous archive. Verify the Mac link in an actual browser and test
+the private phone entry at both 320 and 390 pixels before calling the release
+complete. If the paired check fails, restore the saved Mac index and metadata
+and the previous phone archive, then restart only the dedicated phone job.
 
 ## Standings and roster review · December 13, 2026
 

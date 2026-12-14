@@ -12,6 +12,7 @@ import { DraftMode } from './draft/draft.models';
 import { SeasonEntry, SeasonPage } from './season/season-page';
 import { DataSync } from './core/data-sync';
 import { DataSyncStore } from './core/data-sync-store';
+import phoneWorkspace from './core/phone-workspace.json';
 
 type Section =
   'prepare' | 'auction' | 'evidence' | 'profile' | 'competitors' | 'league' | 'live' | 'connection';
@@ -35,6 +36,7 @@ type Workspace = 'draft' | 'live' | 'history';
 })
 export class App implements OnInit {
   readonly seasonPage = viewChild<SeasonPage>('seasonPage');
+  readonly phoneWorkspace = phoneWorkspace;
   readonly section = signal<Section>('live');
   readonly seasonEntry = signal<SeasonEntry | null>(null);
   readonly draftMode = signal<DraftMode>('auction');

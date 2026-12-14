@@ -1,5 +1,16 @@
 # Local Mac release · December 6, 2026
 
+## December 13, 2026 · Phone view integration
+
+The installed Mac app offers **More → Phone view**. The release adds a versioned
+entry contract shared with the separate Tailscale phone gateway. Stage a
+production Angular build and the phone archive together. The Mac release only
+promotes static UI files after checking the running build and sync status. Keep
+the previous Mac index and metadata and the previous phone archive for
+rollback. [Paired build and release](pixel-live-dashboard.md#mac-and-phone-workspace-release--december-13-2026).
+
+## December 6, 2026 · Today decisions
+
 Decision: make the existing launcher answer the daily roster and waiver question from saved league evidence, then compare a named move under explicit credited starts. The approved Today flow leads. Waivers retains Trending, and Compare keeps its existing entry point. Finish at the verified local launcher on 127.0.0.1:8765. Publish no private evidence and do not merge into main.
 
 Integrate from 199f5d5, which already includes the history memory fix. Include the Today flow at ae7a868, the product and evidence portions of 53a80b6, and the scenario engine at afa9061. Exclude the review launcher, fixture server and synthetic runtime. Use the existing local UI and MCP contracts. Compare seven-day candidate branches in native counting units and weighted shooting percentage points from credited volume plus explicit starts. Current ownership requires dated observations. Do not presume lineup feasibility, scoring changes, or extra starts.

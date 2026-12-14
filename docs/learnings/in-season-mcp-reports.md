@@ -1,5 +1,16 @@
 # Saved in-season reports: currency is part of the result
 
+## December 13, 2026 — Mac entry for the verified Pixel view
+
+**User decision.** Keep the full Mac workspace and integrate the approved
+Pixel view as a private read-only entry.
+
+**Implementation lesson.** The existing season read already contains both
+credited current-category totals and separately dated daily scores. Show
+the daily change only between consecutive scored days. A shared entry contract
+and paired static release avoid changing the Mac backend or its session.
+[Release contract](../pixel-live-dashboard.md).
+
 ## December 13, 2026 — Pixel standings QA
 
 **User feedback.** The live Pixel page worked on the device. The roto view

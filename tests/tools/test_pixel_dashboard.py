@@ -1,7 +1,8 @@
 """Synthetic responses for the Pixel's saved-read boundary and display."""
 
 import json
-from datetime import UTC, datetime, timedelta
+from dataclasses import replace
+from datetime import UTC, date, datetime, timedelta
 from http.client import HTTPConnection
 from threading import Thread
 from typing import Any
@@ -10,6 +11,7 @@ from urllib.parse import parse_qs, urlparse
 import pytest
 
 from tools.pixel_dashboard import evidence, server
+from tools.pixel_dashboard.contract import LOCAL_PORT, VERSION
 from tools.pixel_dashboard.page import render
 
 SCOPE = evidence.Scope(900001, 2027, 21)
@@ -342,6 +344,66 @@ def test_missing_or_unmatched_game_window_does_not_become_zero(
     html = render(data).decode()
     assert "Saved recent game rates are unavailable" in html
     assert "0 games" not in html
+
+
+def test_saved_daily_roto_trend_keeps_calendar_holes_and_uses_only_adjacent_scores(
+    reports: tuple[dict[str, Any], dict[str, Any], list[str]],
+) -> None:
+    view, _, _ = reports
+    today = datetime.now(UTC).astimezone(evidence.EASTERN).date()
+
+    def day(lag: int) -> str:
+        return (today - timedelta(days=lag)).isoformat()
+
+    view["trend"] = [
+        {"date": day(10), "points": 80},
+        {"date": day(4), "points": 52.5},
+        {"date": day(3), "points": 51},
+        {"date": day(2), "points": None},
+        {"date": day(1), "points": 53},
+        {"date": day(0), "points": 53.5},
+        {"date": day(-1), "points": 80},
+    ]
+    view["missed_dates"] = [day(2)]
+    data = evidence.load(SCOPE)
+    assert data is not None
+    assert [(row.date.isoformat(), row.points, row.change) for row in data.trend] == [
+        (day(6), None, None),
+        (day(5), None, None),
+        (day(4), 52.5, None),
+        (day(3), 51, -1.5),
+        (day(2), None, None),
+        (day(1), 53, None),
+        (day(0), 53.5, 0.5),
+    ]
+    html = render(data).decode()
+    assert "<summary>Daily roto trend</summary>" in html
+    assert "<td>No saved score</td><td>—</td>" in html
+    assert "<td>51</td><td>−1.5</td>" in html
+    assert "<td>53</td><td>—</td>" in html
+    assert "<td>53.5</td><td>+0.5</td>" in html
+    assert day(-1) not in html and day(10) not in html
+
+
+def test_phone_contract_and_optional_standings_sections(
+    reports: tuple[dict[str, Any], dict[str, Any], list[str]],
+) -> None:
+    view, _, _ = reports
+    for i, row in enumerate(view["league_positions"]):
+        row["categories"].append(
+            {"category": "REB", "rank": 2 - i, "points": 1 + i, "gap_up": 5 if i == 0 else None}
+        )
+    view["league_values"][SCOPE.team_id]["REB"] = 315
+    data = evidence.load(SCOPE)
+    assert data is not None and LOCAL_PORT == 8798
+    html = render(data).decode()
+    assert f'<meta name="fantasy-phone-workspace" content="{VERSION}">' in html
+    assert "<summary>Other scoring categories</summary>" in html
+    assert "Rebounds<small>315 credited · 2nd · 1 roto pt</small>" in html
+    assert "5 rebounds" in html
+    assert "No saved daily roto scores in this window." in html
+    data = replace(data, trend=(evidence.RotoDay(date(2026, 1, 1), None, None),))
+    assert "No saved daily roto scores in this window." in render(data).decode()
 
 
 def test_http_boundary(monkeypatch: pytest.MonkeyPatch) -> None:

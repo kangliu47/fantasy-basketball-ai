@@ -76,6 +76,21 @@ describe('League workspace', () => {
     expect(fixture.nativeElement.textContent).toContain('Save your league details');
   });
 
+  it('opens the Mac-only phone workspace from More for a configured league', async () => {
+    expect(fixture.nativeElement.querySelector('a[data-phone-workspace]')).toBeNull();
+    void fixture.componentInstance.store.load();
+    http.expectOne('/api/state').flush({ ...empty, selection: { league_id: 12345, season: 2027 } });
+    await settle();
+    const menu = fixture.nativeElement.querySelector('details.more-menu') as HTMLDetailsElement;
+    menu.open = true;
+    const phone = menu.querySelector<HTMLAnchorElement>('a[data-phone-workspace]');
+    expect(phone?.textContent?.trim()).toBe('Phone view');
+    expect(phone?.getAttribute('href')).toBe('http://127.0.0.1:8798/');
+    expect(phone?.getAttribute('data-phone-workspace')).toBe('1');
+    expect(phone?.target).toBe('_blank');
+    expect(phone?.relList.contains('noreferrer')).toBe(true);
+  });
+
   it('validates and saves league details through the HTTP interface', async () => {
     const setup = fixture.debugElement.query(By.directive(LeagueSetup))
       .componentInstance as LeagueSetup;
