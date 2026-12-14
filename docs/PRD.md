@@ -144,6 +144,15 @@
 
 ## Amendment history — newest first
 
+## 96. Clarify roto standings on Pixel — requested 2026-12-13
+
+Following a physical Pixel check, make the phone standings distinguish
+league place, season roto score and real category units. Show the nearest
+distinct result on either side, label ties and incomplete evidence, and add
+a folded leaderboard and dated roster rate details. Verify the displayed
+numbers against the saved league through the private Pixel entry point.
+[Review contract](pixel-live-dashboard.md#standings-and-roster-review--december-13-2026).
+
 ## 95. Private Pixel live dashboard — requested 2026-12-13
 
 Reuse the approved Today flow as a read-only phone dashboard on the existing

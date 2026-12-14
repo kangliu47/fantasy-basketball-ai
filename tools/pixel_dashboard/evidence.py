@@ -4,14 +4,16 @@ import http.client
 import json
 import re
 from collections import Counter
-from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from dataclasses import dataclass, replace
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
 EASTERN = ZoneInfo("America/New_York")
 CATEGORIES = ("STL", "BLK", "AST", "FG%", "FT%")
+POSITIONS = ("PG", "SG", "SF", "PF", "C")
+RECENT_STATS = ("PTS", "AST", "STL", "BLK")
 FLAGS = {
     "out": "Out",
     "doubtful": "Doubtful",
@@ -43,18 +45,60 @@ class Scope:
 
 
 @dataclass(frozen=True)
+class GameSample:
+    games: int
+    minutes: float | None
+    rates: tuple[tuple[str, float], ...]
+
+
+@dataclass(frozen=True)
+class GameWindow:
+    start: date
+    end: date
+    checked_at: datetime
+
+
+@dataclass(frozen=True)
 class RosterPlayer:
     name: str
     status: str
     flagged: bool
+    positions: tuple[str, ...]
+    sample: GameSample | None = None
+
+
+@dataclass(frozen=True)
+class Place:
+    first: int
+    last: int
+
+    @property
+    def tied(self) -> bool:
+        return self.first < self.last
+
+
+@dataclass(frozen=True)
+class LeagueEntry:
+    place: Place
+    points: float
+    mine: bool
+
+
+@dataclass(frozen=True)
+class LeagueBoard:
+    teams: int
+    score: float | None
+    entries: tuple[LeagueEntry, ...] = ()
 
 
 @dataclass(frozen=True)
 class Category:
     code: str
-    rank: float | None
-    gap: float | None
-    lead: float | None
+    value: float | None
+    place: Place | None = None
+    points: float | None = None
+    gap: float | None = None
+    lead: float | None = None
 
 
 @dataclass(frozen=True)
@@ -81,10 +125,9 @@ class Dashboard:
     roster: tuple[RosterPlayer, ...]
     roster_size: int
     news: tuple[tuple[str, str, datetime], ...]
-    rank: float | None
-    points: float | None
-    teams: int
+    league: LeagueBoard
     categories: tuple[Category, ...]
+    games: GameWindow | None
     waivers: Waivers
 
 
@@ -153,8 +196,12 @@ def _roster(player: dict[str, Any]) -> RosterPlayer | None:
         return None
     status = player.get("status")
     key = status.casefold() if isinstance(status, str) else ""
+    eligible = _strings(player.get("positions"))
     return RosterPlayer(
-        name, FLAGS.get(key, "Active" if key in ACTIVE else "Status unavailable"), key in FLAGS
+        name,
+        FLAGS.get(key, "Active" if key in ACTIVE else "Status unavailable"),
+        key in FLAGS,
+        tuple(position for position in POSITIONS if position in eligible),
     )
 
 
@@ -182,6 +229,134 @@ def _decisions(scope: Scope, signature: str) -> dict[str, Any]:
     except READ_ERRORS:
         return {}
     return result if result.get("signature") == signature else {}
+
+
+def _recent_games(
+    scope: Scope, capture: dict[str, Any], roster_ids: set[str], now: datetime
+) -> tuple[GameWindow, dict[str, GameSample]] | None:
+    checked = _time(capture.get("recent_captured_at"))
+    if checked is None or checked > now or capture.get("recent_error") or not roster_ids:
+        return None
+    query = urlencode(
+        dict(season=scope.season, league_id=scope.league, category="STL", days=7, basis="recent")
+    )
+    try:
+        evidence = _get("/api/season/research?" + query)
+        if (
+            evidence.get("basis") != "recent"
+            or evidence.get("category") != "STL"
+            or _time(evidence.get("captured_at")) != checked
+        ):
+            return None
+        start, end = (date.fromisoformat(evidence[key]) for key in ("start", "end"))
+    except READ_ERRORS + (TypeError, KeyError):
+        return None
+    if end != checked.astimezone(EASTERN).date() or (end - start).days != 6:
+        return None
+    samples = {}
+    for row in _rows(evidence.get("players")):
+        pid, games = row.get("player_id"), row.get("games")
+        if not isinstance(pid, str) or pid not in roster_ids or type(games) is not int:
+            continue
+        if games < 0:
+            continue
+        actual = _object(row.get("per_game")) if games else {}
+        rates = tuple(
+            (stat, value)
+            for stat in RECENT_STATS
+            if (value := _number(actual.get(stat))) is not None
+        )
+        minutes = _number(row.get("minutes")) if games else None
+        if games == 0 or rates or minutes is not None:
+            samples[pid] = GameSample(games, minutes, rates)
+    return GameWindow(start, end, checked), samples
+
+
+def _place(rank: float | None, tied_at_rank: int, teams: int) -> Place | None:
+    # The Mac scores ties at the average occupied rank. Show their first
+    # shared ordinal and keep the saved fractional points for scoring.
+    if rank is None or tied_at_rank < 1:
+        return None
+    first = rank - (tied_at_rank - 1) / 2
+    last = first + tied_at_rank - 1
+    if first.is_integer() and 1 <= first <= last <= teams:
+        return Place(int(first), int(last))
+    return None
+
+
+def _league(
+    positions: dict[str, dict[str, Any]],
+    team_ids: list[str],
+    own_id: str,
+) -> LeagueBoard:
+    total = len(team_ids)
+    score = _number(positions.get(own_id, {}).get("points"))
+    if score is None or len(set(team_ids)) != total or set(team_ids) != positions.keys():
+        return LeagueBoard(total, score)
+    entries = []
+    point_counts = Counter(_number(row.get("points")) for row in positions.values())
+    for tid, row in positions.items():
+        points = _number(row.get("points"))
+        place = _place(_number(row.get("rank"), total), point_counts[points], total)
+        if points is None or place is None:
+            return LeagueBoard(total, score)
+        entries.append(LeagueEntry(place, points, tid == own_id))
+    ordered = sorted(entries, key=lambda row: (-row.points, not row.mine))
+    for index, entry in enumerate(ordered, 1):
+        if not entry.place.first <= index <= entry.place.last:
+            return LeagueBoard(total, score)
+    return LeagueBoard(total, score, tuple(ordered))
+
+
+def _categories(
+    view: dict[str, Any], league_rows: dict[str, dict[str, Any]], team_ids: list[str], own_id: str
+) -> tuple[Category, ...]:
+    values = _object(_object(view.get("league_values")).get(own_id))
+    standings = {
+        row["category"]: row
+        for row in _rows(view.get("standings"))
+        if isinstance(row.get("category"), str)
+    }
+    by_team = [
+        {
+            row["category"]: row
+            for row in _rows(league_rows.get(tid, {}).get("categories"))
+            if isinstance(row.get("category"), str)
+        }
+        for tid in team_ids
+    ]
+    total = len(team_ids)
+    rows = []
+    for code in CATEGORIES:
+        ceiling = 1 if code.endswith("%") else 1_000_000
+        value = _number(values.get(code), ceiling)
+        mine = standings.get(code, {})
+        peer_ranks = [
+            _number(peer[code].get("rank"), total)
+            if code in peer and peer[code].get("reconciled") is not False
+            else None
+            for peer in by_team
+        ]
+        rank = _number(mine.get("rank"), total)
+        place = (
+            _place(rank, peer_ranks.count(rank), total)
+            if set(team_ids) == league_rows.keys()
+            and len(set(team_ids)) == total
+            and all(peer is not None and peer >= 1 for peer in peer_ranks)
+            and mine.get("reconciled") is not False
+            else None
+        )
+        rows.append(
+            Category(
+                code,
+                value,
+                place,
+                _number(mine.get("points")) if place else None,
+                _number(mine.get("gap_up"), ceiling) if place else None,
+                _number(mine.get("buffer_down"), ceiling) if place else None,
+            )
+        )
+    return tuple(rows)
 
 
 def _news(
@@ -351,38 +526,31 @@ def load(scope: Scope) -> Dashboard | None:
         if current and isinstance(signature, str) and re.fullmatch(r"[a-f0-9]{64}", signature)
         else {}
     )
+    recent = _recent_games(scope, capture, set(roster), now)
+    games = None
+    if recent:
+        games, samples = recent
+        roster = {pid: replace(player, sample=samples.get(pid)) for pid, player in roster.items()}
+
     # A report can take time or cross the New York calendar boundary.
     now = datetime.now(UTC)
     current = current and _recent(saved_at, now)
-    position = next(
-        (row for row in _rows(view.get("league_positions")) if row.get("team_id") == scope.team_id),
-        {},
-    )
-    standings = {
-        row["category"]: row
-        for row in _rows(view.get("standings"))
-        if isinstance(row.get("category"), str)
+    team_ids = [team["id"] for team in teams if isinstance(team.get("id"), str)]
+    observed_positions = _rows(view.get("league_positions"))
+    league_rows = {
+        row["team_id"]: row for row in observed_positions if isinstance(row.get("team_id"), str)
     }
-    categories = []
-    for code in CATEGORIES:
-        standing = standings.get(code, {})
-        rank = _number(standing.get("rank"), len(teams))
-        if rank is not None and rank >= 1 and standing.get("reconciled") is not False:
-            gap = _number(standing.get("gap_up"), 1 if code.endswith("%") else 1_000_000)
-            lead = _number(standing.get("buffer_down"), 1 if code.endswith("%") else 1_000_000)
-            categories.append(Category(code, rank, gap, lead))
-        else:
-            categories.append(Category(code, None, None, None))
-    rank = _number(position.get("rank"), len(teams))
+    # A row with no team key, or duplicate rows, is incomplete standings evidence.
+    if len(team_ids) != len(teams) or len(league_rows) != len(observed_positions):
+        league_rows = {}
     return Dashboard(
         saved_at,
         current,
         tuple(roster.values()),
         len(roster_ids),
         _news(result, roster, now) if current else (),
-        rank if rank and rank >= 1 else None,
-        _number(position.get("points")),
-        len(teams),
-        tuple(categories),
+        _league(league_rows, team_ids, scope.team_id),
+        _categories(view, league_rows, team_ids, scope.team_id),
+        games,
         _waivers(result, capture, current, players, owners, roster, now),
     )

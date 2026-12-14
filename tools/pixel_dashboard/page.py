@@ -3,7 +3,7 @@
 from datetime import datetime
 from html import escape
 
-from .evidence import EASTERN, Category, Dashboard, Waivers
+from .evidence import EASTERN, Category, Dashboard, LeagueBoard, Place, RosterPlayer, Waivers
 
 
 def _time(value: datetime) -> str:
@@ -12,8 +12,32 @@ def _time(value: datetime) -> str:
     return f'<time datetime="{eastern.isoformat()}">{text}</time>'
 
 
+CATEGORY_LABELS = {
+    "STL": ("Steals", "steal", "steals"),
+    "BLK": ("Blocks", "block", "blocks"),
+    "AST": ("Assists", "assist", "assists"),
+    "FG%": ("FG%", "pp", "pp"),
+    "FT%": ("FT%", "pp", "pp"),
+}
+
+
 def _amount(value: float) -> str:
+    if 0 < value < 0.01:
+        return "&lt;0.01"
     return f"{value:,.2f}".rstrip("0").rstrip(".")
+
+
+def _roto_points(value: float) -> str:
+    return f"{_amount(value)} roto {'pt' if value == 1 else 'pts'}"
+
+
+def _ordinal(value: int) -> str:
+    suffix = {1: "st", 2: "nd", 3: "rd"}.get(value % 10, "th")
+    return f"{value}{'th' if 11 <= value % 100 <= 13 else suffix}"
+
+
+def _rank(place: Place) -> str:
+    return ("Tied " if place.tied else "") + _ordinal(place.first)
 
 
 def _section(anchor: str, title: str, content: str) -> str:
@@ -21,6 +45,24 @@ def _section(anchor: str, title: str, content: str) -> str:
         f'<section class="showcase-card" aria-labelledby="{anchor}">'
         f'<h2 id="{anchor}">{title}</h2>{content}</section>'
     )
+
+
+def _roster_row(player: RosterPlayer, has_games: bool) -> str:
+    eligible = " / ".join(player.positions)
+    status = f"{player.status} · Eligible {eligible}" if eligible else player.status
+    sample = player.sample
+    detail = ""
+    if has_games:
+        if sample is None:
+            detail = '<small class="muted">Recent game sample unavailable</small>'
+        elif sample.games == 0:
+            detail = '<small class="muted">0 games in the saved window</small>'
+        else:
+            games = f"{sample.games} {'game' if sample.games == 1 else 'games'}"
+            minutes = [f"{_amount(sample.minutes)} MIN"] if sample.minutes is not None else []
+            rates = [f"{_amount(value)} {label}" for label, value in sample.rates]
+            detail = f'<small class="sample">{" · ".join([games, *minutes, *rates])}</small>'
+    return f"<li><strong>{escape(player.name)}</strong><span>{status}</span>{detail}</li>"
 
 
 def _today(data: Dashboard) -> str:
@@ -42,52 +84,140 @@ def _today(data: Dashboard) -> str:
         for name, note, at in data.news
     )
     roster_rows = "".join(
-        f"<li><strong>{escape(p.name)}</strong><span>{p.status}</span></li>"
+        _roster_row(p, data.games is not None)
         for p in sorted(data.roster, key=lambda item: item.name.casefold())
     )
+    if data.games:
+        start = data.games.start.strftime("%b %-d")
+        end = data.games.end.strftime("%b %-d")
+        sample_count = sum(p.sample is not None and p.sample.games > 0 for p in data.roster)
+        rates_note = (
+            f'<p class="muted sample-note">Completed NBA games · {start}–{end} · '
+            f"{sample_count} of {data.roster_size} with recent rates<br>"
+            f"Averages per game · Checked {_time(data.games.checked_at)}</p>"
+        )
+    else:
+        rates_note = '<p class="muted">Saved recent game rates are unavailable.</p>'
     roster = (
         f"<details><summary>Saved roster · {len(data.roster)} of {data.roster_size} players"
-        f'</summary><ul class="roster-list">{roster_rows}</ul></details>'
+        f'</summary>{rates_note}<ul class="roster-detail">{roster_rows}</ul></details>'
         if roster_rows
         else "<p>Saved roster details are unavailable.</p>"
     )
     return _section(
         "today",
         "Today",
-        '<p class="muted">Starts, bench, IR slots and lineup locks are unverified. '
-        "Check ESPN for lineup assignments.</p>" + updates + callout + roster,
+        updates
+        + callout
+        + roster
+        + '<p class="muted lineup-note">Check ESPN for dated start, bench and IR assignments, '
+        "player locks and games remaining by slot.</p>",
     )
 
 
-def _gap(row: Category, value: float | None, label: str) -> str:
-    if value is None:
+def _rank_track(place: Place, teams: int) -> str:
+    if teams > 24:
         return ""
-    quantity = f"{_amount(value * 100)} pp" if row.code.endswith("%") else _amount(value)
-    return f"<span>{quantity} {label}</span>"
+    ticks = "".join(
+        '<span class="here"></span>' if place.first <= i <= place.last else "<span></span>"
+        for i in range(1, teams + 1)
+    )
+    return (
+        f'<div class="rank-track" aria-hidden="true"><div class="rank-ticks">{ticks}</div>'
+        f'<div class="rank-ends"><span>1st</span><span>{_ordinal(teams)}</span></div></div>'
+    )
+
+
+def _board(league: LeagueBoard) -> str:
+    own = next((entry for entry in league.entries if entry.mine), None)
+    rank = f"{_rank(own.place)} of {league.teams}" if own else "League place unavailable"
+    score = _amount(league.score) if league.score is not None else "Unavailable"
+    summary = (
+        f'<div class="scoreboard"><div><span>League place</span><strong>{rank}</strong></div>'
+        f"<div><span>Season roto score</span><strong>{score}</strong></div></div>"
+        '<p class="muted score-note">Roto score adds the points earned from each category rank.</p>'
+    )
+    if own is None:
+        return summary + '<p class="muted">A complete league leaderboard is unavailable.</p>'
+
+    scores = {entry.points for entry in league.entries}
+    above = min((pts - own.points for pts in scores if pts > own.points), default=None)
+    below = min((own.points - pts for pts in scores if pts < own.points), default=None)
+    chase = _roto_points(above) if above is not None else "No higher score"
+    defend = _roto_points(below) if below is not None else "No lower score"
+    tied = '<p class="tie-note">Tied at this score · 0 roto pts apart</p>' if own.place.tied else ""
+    return (
+        summary
+        + _rank_track(own.place, league.teams)
+        + tied
+        + f'<dl class="score-gaps"><div><dt>To tie score above</dt><dd>{chase}</dd></div>'
+        f"<div><dt>Lead over score below</dt><dd>{defend}</dd></div></dl>"
+    )
+
+
+def _leaderboard(league: LeagueBoard) -> str:
+    if not league.entries:
+        return ""
+    rows = "".join(
+        f'<tr{" class=mine" if row.mine else ""}><th scope="row">{_rank(row.place)}'
+        f"{' · My team' if row.mine else ''}</th><td>{_amount(row.points)}</td></tr>"
+        for row in league.entries
+    )
+    return (
+        "<details><summary>League leaderboard</summary>"
+        '<table class="league-table" aria-label="League leaderboard"><thead><tr>'
+        '<th scope="col">Place</th><th scope="col">Season roto score</th></tr></thead>'
+        f"<tbody>{rows}</tbody></table></details>"
+    )
+
+
+def _gap(row: Category, value: float | None, *, edge: bool, side: str) -> str:
+    if row.place is None or (value is None and not edge):
+        return "Unavailable"
+    if value is None:
+        return f"No team {side}"
+    ratio = row.code.endswith("%")
+    _, singular, plural = CATEGORY_LABELS[row.code]
+    unit = singular if value == 1 else plural
+    return f"{_amount(value * 100 if ratio else value)} {unit}"
+
+
+def _category_row(row: Category, team_count: int) -> str:
+    label = CATEGORY_LABELS[row.code][0]
+    value = (
+        (f"{_amount(row.value * 100)}%" if row.code.endswith("%") else _amount(row.value))
+        if row.value is not None
+        else None
+    )
+    notes = [f"{value} credited"] if value is not None else []
+    if row.place is not None:
+        notes.append(_rank(row.place))
+        if row.points is not None:
+            notes.append(_roto_points(row.points))
+        if row.place.tied:
+            notes.append("0 gap at tie")
+    note = f"<small>{' · '.join(notes)}</small>" if notes else ""
+    up = _gap(row, row.gap, edge=row.place is not None and row.place.first == 1, side="above")
+    down = _gap(
+        row, row.lead, edge=row.place is not None and row.place.last == team_count, side="below"
+    )
+    return f'<tr><th scope="row">{label}{note}</th><td>{up}</td><td>{down}</td></tr>'
 
 
 def _standings(data: Dashboard) -> str:
-    rank = f"#{_amount(data.rank)} of {data.teams}" if data.rank is not None else "Rank unavailable"
-    points = f"{_amount(data.points)} roto pts" if data.points is not None else "Points unavailable"
-    rows = []
-    for row in data.categories:
-        if row.rank is None:
-            result = '<span class="muted">Rank and gaps unavailable</span>'
-        else:
-            bar = data.teams + 1 - row.rank
-            gaps = _gap(row, row.gap, "to tie above") + _gap(row, row.lead, "lead below")
-            result = (
-                f"<span>#{_amount(row.rank)}</span>"
-                f'<meter aria-hidden="true" min="0" max="{data.teams}" value="{bar}"></meter>'
-                f'<div class="gaps">{gaps}</div>'
-            )
-        rows.append(f'<div class="category"><dt>{row.code}</dt><dd>{result}</dd></div>')
+    rows = "".join(_category_row(row, data.league.teams) for row in data.categories)
     return _section(
         "standings",
         "Roto standings",
-        f'<p class="position"><strong>{rank}</strong><span>{points}</span></p>'
-        '<p class="muted">Saved category ranks and gaps · pp = percentage points</p>'
-        f'<dl class="categories">{"".join(rows)}</dl>',
+        _board(data.league) + "<h3>Category gaps</h3>"
+        '<table class="category-table" aria-label="Category gaps"><thead><tr>'
+        '<th scope="col">Category</th><th scope="col">To tie above</th>'
+        '<th scope="col">Lead below</th></tr></thead>'
+        f"<tbody>{rows}</tbody></table>"
+        '<p class="muted standings-note">Gaps compare the next distinct result. '
+        "Ties split the category points for the places shared. "
+        "Shooting gaps use unrounded rates, in percentage points (pp).</p>"
+        + _leaderboard(data.league),
     )
 
 
@@ -125,9 +255,7 @@ def render(data: Dashboard | None, *, error: bool = False) -> bytes:
         source = "ESPN · Mac app"
         nav = ""
     else:
-        freshness = (
-            "Recent roster check" if data.roster_current else "Live roster status unverified"
-        )
+        freshness = "Recent roster check" if data.roster_current else "Saved roster and standings"
         source = f"ESPN · Saved {_time(data.saved_at)}"
         nav = (
             '<nav aria-label="League dashboard"><a href="#today">Today</a>'

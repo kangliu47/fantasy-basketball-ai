@@ -1,5 +1,14 @@
 # Implementation plan
 
+## December 13, 2026 · Pixel standings and roster review
+
+Compare the rendered Pixel page with its saved values at 320, 390 and desktop
+widths. Show league place, season roto score and the gaps in their own units.
+Fold the unnamed leaderboard and dated roster rate details into the existing
+dashboard. Stage on loopback before an atomic bundle replace and restart of
+the Pixel dashboard job. Keep its previous bundle for rollback.
+[Dashboard runbook](pixel-live-dashboard.md).
+
 ## December 13, 2026 · Private Pixel dashboard
 
 Verify Today, standings and the covered waiver decision at 390 px using the

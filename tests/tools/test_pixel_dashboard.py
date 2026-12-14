@@ -19,7 +19,9 @@ HOST = "preview.synthetic.ts.net"
 
 @pytest.fixture
 def reports(monkeypatch: pytest.MonkeyPatch) -> tuple[dict[str, Any], dict[str, Any], list[str]]:
-    at = (datetime.now(UTC) - timedelta(seconds=1)).isoformat()
+    now_at = datetime.now(UTC)
+    at = now_at.isoformat()
+    game_date = now_at.astimezone(evidence.EASTERN).date()
     team = SCOPE.team_id
     view = {
         "league_id": SCOPE.league,
@@ -29,18 +31,19 @@ def reports(monkeypatch: pytest.MonkeyPatch) -> tuple[dict[str, Any], dict[str, 
         "preferences": {"team_id": team},
         "signature": SIGNATURE,
         "watches": [{"reason": "owner@example.test /private/file"}],
-        "league_positions": [{"team_id": team, "rank": 2, "points": 32.5}],
         "standings": [
-            {"category": "STL", "rank": 2, "gap_up": 4, "buffer_down": 2},
-            {"category": "FG%", "rank": 2, "gap_up": 0.002, "buffer_down": None},
+            {"category": "STL", "rank": 2, "points": 1.0, "gap_up": 4, "buffer_down": None},
+            {"category": "FG%", "rank": 2, "points": 1.0, "gap_up": 0.002, "buffer_down": None},
             {"category": "AST", "rank": 2, "gap_up": 2000, "reconciled": False},
         ],
+        "league_values": {team: {"STL": 230, "FG%": 0.485}},
         "capture": {
             "league_id": SCOPE.league,
             "season": SCOPE.season,
             "scoring_format": "ROTO",
             "captured_at": at,
             "pool_captured_at": at,
+            "recent_captured_at": at,
             "pool_complete": False,
             "pool_error": None,
             "league_name": "LEAGUE_PRIVATE_NAME",
@@ -56,6 +59,7 @@ def reports(monkeypatch: pytest.MonkeyPatch) -> tuple[dict[str, Any], dict[str, 
                     "team_id": team,
                     "availability": "rostered",
                     "espn_droppable": True,
+                    "positions": ["SG", "PG", "PRIVATE_ELIGIBILITY"],
                 },
                 {
                     "id": "injured",
@@ -81,6 +85,19 @@ def reports(monkeypatch: pytest.MonkeyPatch) -> tuple[dict[str, Any], dict[str, 
             ],
         },
     }
+    view["league_positions"] = [
+        {"team_id": team, "rank": 2, "points": 32.5, "categories": view["standings"]},
+        {
+            "team_id": "other",
+            "rank": 1,
+            "points": 36,
+            "categories": [
+                {"category": "STL", "rank": 1},
+                {"category": "FG%", "rank": 1},
+                {"category": "AST", "rank": 1},
+            ],
+        },
+    ]
     decisions = {
         "signature": SIGNATURE,
         "state": "partial",
@@ -120,6 +137,31 @@ def reports(monkeypatch: pytest.MonkeyPatch) -> tuple[dict[str, Any], dict[str, 
         if route == "/api/season":
             assert query == {"season": ["2027"], "league_id": ["900001"]}
             return view
+        if route == "/api/season/research":
+            assert query == {
+                "season": ["2027"],
+                "league_id": ["900001"],
+                "category": ["STL"],
+                "basis": ["recent"],
+                "days": ["7"],
+            }
+            return {
+                "category": "STL",
+                "basis": "recent",
+                "captured_at": at,
+                "start": (game_date - timedelta(days=6)).isoformat(),
+                "end": game_date.isoformat(),
+                "players": [
+                    {
+                        "player_id": "drop",
+                        "games": 2,
+                        "minutes": 31.5,
+                        "per_game": {"AST": 4.25, "STL": 0.0, "INVALID_STAT": 3333},
+                    },
+                    {"player_id": "injured", "games": 0},
+                    {"player_id": "rival", "games": 7, "per_game": {"STL": 999}},
+                ],
+            }
         assert route == "/api/season/agent/decisions"
         assert json.loads(query["request"][0]) == {
             "league_id": SCOPE.league,
@@ -148,9 +190,19 @@ def test_only_own_roster_and_saved_evidence_are_rendered(
         "Frankie Wing",
         "Free agent in the saved check",
         "Waiver coverage is partial",
-        "#2 of 2",
-        "0.2 pp to tie above",
-        "Starts, bench, IR slots and lineup locks are unverified",
+        "2nd of 2",
+        "Season roto score</span><strong>32.5",
+        "To tie score above</dt><dd>3.5 roto pts",
+        "4 steals",
+        "0.2 pp",
+        "230 credited · 2nd · 1 roto pt",
+        "No team below",
+        "League leaderboard",
+        "Eligible PG / SG",
+        "1 of 3 with recent rates",
+        "31.5 MIN · 4.25 AST · 0 STL",
+        "0 games in the saved window",
+        "Check ESPN for dated start, bench and IR assignments",
     ):
         assert expected in html
     for private in (
@@ -165,9 +217,13 @@ def test_only_own_roster_and_saved_evidence_are_rendered(
         "<script>",
         "2000",
         "UNVERIFIED_REPORT_NAME",
+        "PRIVATE_ELIGIBILITY",
+        "INVALID_STAT",
+        "999 STL",
+        "<meter",
     ):
         assert private not in html
-    assert len(reports[2]) == 3
+    assert len(reports[2]) == 4
 
 
 @pytest.mark.parametrize("field", ["league_id", "season", "team", "capture", "format"])
@@ -197,7 +253,9 @@ def test_stale_roster_still_usable_without_waiver_read(
     assert data is not None
     assert not data.roster_current and not data.news and data.waivers.swap is None
     assert "Saved roster flags" in render(data).decode()
-    assert len(calls) == 2
+    assert "Saved roster and standings" in render(data).decode()
+    assert len(calls) == 3
+    assert not any("decisions" in call for call in calls)
 
 
 @pytest.mark.parametrize("condition", ["protected", "owned", "signature", "pool", "hold", "waiver"])
@@ -221,6 +279,69 @@ def test_suppresses_unverified_swaps(
     data = evidence.load(SCOPE)
     assert data is not None and data.waivers.swap is None
     assert "Frankie Wing" not in render(data).decode()
+
+
+def test_ties_use_display_place_without_rounding_away_roto_points(
+    reports: tuple[dict[str, Any], dict[str, Any], list[str]],
+) -> None:
+    view, _, _ = reports
+    for team in view["league_positions"]:
+        team.update(rank=1.5, points=31.5)
+        for row in team["categories"]:
+            if row["category"] == "STL":
+                row.update(rank=1.5, points=1.5, gap_up=None, buffer_down=None)
+    data = evidence.load(SCOPE)
+    assert data is not None
+    html = render(data).decode()
+    assert "Tied 1st of 2" in html
+    assert "Tied at this score · 0 roto pts apart" in html
+    assert "Tied 1st · 1.5 roto pts · 0 gap at tie" in html
+    assert "<td>No team above</td><td>No team below</td>" in html
+    assert html.count('<span class="here"></span>') == 2
+
+
+def test_first_place_and_tiny_positive_shooting_gap(
+    reports: tuple[dict[str, Any], dict[str, Any], list[str]],
+) -> None:
+    view, _, _ = reports
+    mine, other = view["league_positions"]
+    mine.update(rank=1, points=40.5)
+    other.update(rank=2, points=35.5)
+    view["standings"][1].update(rank=1, points=2, gap_up=None, buffer_down=0.000001)
+    other["categories"][1].update(rank=2)
+    data = evidence.load(SCOPE)
+    assert data is not None
+    html = render(data).decode()
+    assert "1st of 2" in html
+    assert "No higher score" in html
+    assert "<td>No team above</td><td>&lt;0.01 pp</td>" in html
+
+
+def test_incomplete_league_keeps_known_score_and_withholds_ranks_and_gaps(
+    reports: tuple[dict[str, Any], dict[str, Any], list[str]],
+) -> None:
+    view, _, _ = reports
+    view["league_positions"].pop()
+    data = evidence.load(SCOPE)
+    assert data is not None
+    html = render(data).decode()
+    assert "League place unavailable" in html
+    assert "Season roto score</span><strong>32.5" in html
+    assert "230 credited" in html
+    assert "4 steals" not in html and "0.2 pp" not in html
+    assert 'aria-label="League leaderboard"' not in html
+
+
+def test_missing_or_unmatched_game_window_does_not_become_zero(
+    reports: tuple[dict[str, Any], dict[str, Any], list[str]],
+) -> None:
+    view, _, _ = reports
+    view["capture"]["recent_captured_at"] = "2026-01-01T00:00:00Z"
+    data = evidence.load(SCOPE)
+    assert data is not None and data.games is None
+    html = render(data).decode()
+    assert "Saved recent game rates are unavailable" in html
+    assert "0 games" not in html
 
 
 def test_http_boundary(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -1,5 +1,13 @@
 # Architecture and learning guide
 
+## December 13, 2026 · Pixel standings and roster review
+
+The phone dashboard reuses the saved league’s category points and the Mac
+app’s complete standings ranks. It presents ties as shared places and keeps
+category score gaps in their original units. A matched, fixed local research
+read adds dated completed-game averages for the verified roster.
+[Dashboard runbook](pixel-live-dashboard.md#standings-and-roster-review--december-13-2026).
+
 ## December 13, 2026 · Private Pixel dashboard
 
 A separate loopback process renders the saved live season for the existing

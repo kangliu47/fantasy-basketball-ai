@@ -7,13 +7,42 @@ overall waiver decision. This is a companion to the Mac app's ongoing syncs.
 At 390 pixels the Today, Standings, and Waivers links and the saved roster
 disclosure work without script. The page uses the Today preview's shared theme.
 
+
+## Standings and roster review · December 13, 2026
+
+The phone view now gives league place and season roto score separate labels.
+The single rank track covers first through last place. The chase and defense
+numbers next to it are differences in saved roto scores. In the category
+table, every row keeps its own units and compares the closest distinct results.
+A tie represents a shared ordinal in the display, retains fractional roto
+points and makes the existing zero gap visible. Missing comparisons stay
+unavailable, including a leaderboard based on incomplete scores. The folded
+leaderboard uses rank and points, with the selected team marked.
+
+The folded roster shows ESPN eligibility, saved statuses and completed
+NBA-game averages over the seven-day source window with its check time and
+coverage. Player locks and dated lineup assignments remain unverified. The
+desktop shows a single-category comparison and a separate daily roto score
+trend. It had no crossed category rank bars. Neither desktop chart is in the
+scope of the phone correction.
+
+QA compares the visible HTML to the saved capture at 320, 390 and desktop
+widths. It checks the score sum, ordinal placement, neighboring score
+differences, credited stats, percentage-point gaps, anonymous leaderboard
+and dated roster averages. Synthetic tests cover first and last place, tied
+places with fractional category points, a tiny positive shooting gap,
+incomplete standings, and stale or unmatched evidence.
+
 ## Evidence and access
 
-The dashboard requests three fixed GET routes on the Mac app at
+The dashboard can request four fixed GET routes on the Mac app at
 `127.0.0.1:8765`. Health verifies the app identity. Season verifies the
 operator-configured league, live season and selected team before reading their
 saved roto evidence. A recent roster check can request the saved Today decision
-for that same scope and observation signature. A waiver candidate also needs
+for that same scope and observation signature. Category research supplies
+recent NBA-game averages only when its timestamp and seven-day window agree
+with the latest saved recent-game observation. Only verified roster members
+are included. A waiver candidate also needs
 matching saved ownership and availability, a current pool timestamp, a reviewed
 drop and a review verdict from the existing engine. Partial coverage remains
 visible. Category gaps compare with the nearest distinct team above and below.

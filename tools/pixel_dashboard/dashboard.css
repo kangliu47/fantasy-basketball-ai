@@ -90,41 +90,104 @@ summary {
 
 .roster-list span { color: var(--showcase-muted); font-size: .8rem; }
 
-.position {
-  align-items: baseline;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px 12px;
+.roster-detail {
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
 
-.position strong { color: var(--showcase-heading); font-size: 1.45rem; }
-
-.categories { margin: 0; }
-
-.category {
+.roster-detail li {
   border-top: 1px solid var(--showcase-line);
   display: grid;
-  font-size: .85rem;
-  gap: 6px;
-  grid-template-columns: 37px 1fr;
-  padding: 8px 0;
+  font-size: .88rem;
+  gap: 3px;
+  padding: 9px 0;
 }
 
-.category:last-child { padding-bottom: 0; }
-.category dt { font-weight: 700; }
-.category dd { margin: 0; }
-.category dd > span { display: inline-block; min-width: 35px; }
-.category meter { height: .72rem; vertical-align: baseline; width: 6rem; }
-.category meter::-webkit-meter-optimum-value { background: var(--showcase-green); }
-
-.gaps {
+.roster-detail span,
+.roster-detail small {
   color: var(--showcase-muted);
-  display: flex;
-  flex-wrap: wrap;
-  font-size: .79rem;
-  gap: 4px 12px;
-  margin-top: 2px;
+  font-size: .78rem;
 }
 
-.gaps:empty { display: none; }
+.roster-detail .sample { color: var(--showcase-ink); }
+.showcase-card .lineup-note { margin-top: 8px; }
+
+.scoreboard,
+.score-gaps {
+  display: grid;
+  gap: 9px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.scoreboard > div,
+.score-gaps > div {
+  background: var(--showcase-surface-soft);
+  border-radius: 8px;
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px;
+}
+
+.scoreboard span,
+.score-gaps dt {
+  color: var(--showcase-muted);
+  font-size: .75rem;
+}
+
+.scoreboard strong { color: var(--showcase-heading); font-size: 1.15rem; }
+.showcase-card .score-note { margin: 6px 0 8px; }
+
+.rank-track { margin-bottom: 9px; }
+
+.rank-ticks,
+.rank-ends {
+  display: flex;
+  gap: 3px;
+  justify-content: space-between;
+}
+
+.rank-ticks span {
+  background: var(--showcase-line);
+  border-radius: 4px;
+  flex: 1 1 0;
+  height: 8px;
+}
+
+.rank-ticks .here { background: var(--showcase-green); }
+.rank-ends { color: var(--showcase-muted); font-size: .72rem; margin-top: 3px; }
+.score-gaps { margin: 0 0 13px; }
+.score-gaps dd { font-size: .9rem; font-weight: 700; margin: 0; }
+.tie-note { font-size: .8rem; }
+
+.category-table,
+.league-table {
+  border-collapse: collapse;
+  text-align: left;
+  width: 100%;
+}
+
+.category-table thead th,
+.league-table thead th {
+  color: var(--showcase-muted);
+  font-size: .73rem;
+  padding-bottom: 6px;
+  vertical-align: bottom;
+}
+
+.category-table :is(th, td),
+.league-table :is(th, td) {
+  border-bottom: 1px solid var(--showcase-line);
+  font-size: .8rem;
+  padding: 7px 5px;
+  vertical-align: top;
+}
+
+.category-table :is(th, td):first-child { padding-left: 0; width: 40%; }
+.category-table :is(th, td):last-child { padding-right: 0; }
+.category-table small { color: var(--showcase-muted); display: block; font-weight: 400; }
+.category-table td { font-variant-numeric: tabular-nums; font-weight: 650; }
+.showcase-card .standings-note { margin: 7px 0; }
+.league-table .mine { background: var(--showcase-green-soft); }
+.league-table :is(th, td):last-child { text-align: right; }
 .retry { align-items: center; display: inline-flex; min-height: 44px; }

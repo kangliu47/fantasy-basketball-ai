@@ -1,5 +1,16 @@
 # Saved in-season reports: currency is part of the result
 
+## December 13, 2026 — Pixel standings QA
+
+**User feedback.** The live Pixel page worked on the device. The roto view
+was hard to interpret and the saved details were too sparse.
+
+**Review finding.** The bars encoded rank, while nearby labels described real
+stat gaps. One labeled league rank scale, separate roto score, and columns
+with category units make the measures readable. Dated player averages can
+add roster context without turning eligibility into assigned lineup slots.
+[Review contract](../pixel-live-dashboard.md#standings-and-roster-review--december-13-2026).
+
 ## December 13, 2026 — Today on Pixel
 
 **User decision.** Bring the existing Today decisions to the Pixel over the
